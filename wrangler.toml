@@ -1,0 +1,21 @@
+name = "cloudnest-drive"
+main = "cloud/worker.mjs"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = false
+preview_urls = false
+# Bỏ dấu # ở dòng routes và thay bằng subdomain của bạn.
+# routes = [{ pattern = "drive.example.com", custom_domain = true }]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# Bỏ dấu # ở năm dòng dưới và điền cấu hình thật trước khi deploy.
+# [vars]
+# GITHUB_REPO = "<owner>/<repo-private>"
+# GITHUB_BRANCH = "main"
+# ACCESS_ISSUER = "https://<team>.cloudflareaccess.com"
+# ACCESS_AUD = "<application-aud>"
+

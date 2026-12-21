@@ -1,0 +1,3 @@
+# Crawlers may read the noindex directive on each response.
+User-agent: *
+Disallow:

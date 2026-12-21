@@ -1,0 +1,15 @@
+{
+  "name": "cloudnest-drive",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test",
+    "cloud:build": "wrangler deploy --dry-run",
+    "cloud:deploy": "wrangler deploy"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "jose": "^6.1.0" },
+  "devDependencies": { "wrangler": "^4.50.0" }
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudNest Drive</title>
+  <link rel="stylesheet" href="/drive.css">
+  <script src="/drive.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#mainContent">Đến nội dung chính</a>
+  <header><div class="brand"><span class="mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6.5 6.5 0 0 1 20.5 11a3.6 3.6 0 0 1-1.5 7Z"/></svg></span>CloudNest <span class="light">Drive</span></div><div class="searchbox"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><label class="sr-only" for="search">Tìm kiếm</label><input id="search" type="search" placeholder="Tìm trong kho"></div></header>
+  <div class="layout">
+    <aside aria-label="Điều hướng"><details id="createMenu"><summary><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Mới</summary><div class="create-options"><button id="newFolder" class="secondary">Tạo thư mục</button><button id="upload" class="primary">Tải tệp lên</button></div></details><button id="home" class="nav active"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 3-9h12l3 9v5H3zM3 14h18m-5 2.5h2"/></svg>Kho của tôi</button><button id="shared" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg>Tệp đang chia sẻ</button><button id="trash" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Thùng rác</button><div class="usage"><span>Dung lượng đã dùng</span><strong id="used">…</strong></div></aside>
+    <main id="mainContent" tabindex="-1">
+      <nav id="crumbs" aria-label="Đường dẫn thư mục"></nav>
+      <div class="toolbar"><div><h1 id="title" tabindex="-1">Kho của tôi</h1><div id="count" class="sub"></div></div><div class="actions"><button id="editFolder" class="secondary" hidden>Chỉnh sửa thư mục</button><button id="deleteFolder" class="danger" hidden>Xóa thư mục</button></div></div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <button id="retryLoad" class="secondary" hidden>Thử mở lại kho</button>
+      <div class="sort"><label for="fileType">Loại mục</label><select id="fileType"><option value="">Tất cả</option><option value="folder">Thư mục</option><option value="image">Hình ảnh</option><option value="pdf">PDF</option><option value="office">Văn bản và bảng tính</option><option value="media">Âm thanh và video</option><option value="other">Tệp khác</option></select><label for="sort">Sắp xếp</label><select id="sort"><option value="">Thứ tự ban đầu</option><option value="asc">Tên A → Z</option><option value="desc">Tên Z → A</option></select><div class="view-switch" role="group" aria-label="Cách hiển thị">
+          <button id="listView" aria-pressed="true" title="Danh sách" aria-label="Danh sách"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg></button><button id="gridView" aria-pressed="false" title="Lưới" aria-label="Lưới"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
+        </div></div>
+      <div class="selection-tools" id="selectionTools" hidden>
+        <button id="multiMode" type="button" class="secondary" aria-pressed="false">Chọn nhiều mục</button>
+        <span id="selectionCount" role="status"></span>
+        <button id="selectAll" class="secondary" hidden>Chọn tất cả</button>
+        <button id="batchMove" class="secondary" hidden>Di chuyển</button>
+        <button id="batchTrash" class="danger" hidden>Chuyển vào thùng rác</button>
+      </div>
+      <section id="folderSection" hidden><h2>Thư mục</h2><div id="folders"></div></section>
+      <section id="fileSection">
+        <div class="section-bar"><h2>Tệp</h2></div>
+        <div class="table"><div class="row heading"><span>Tên tệp</span><span>Kích thước</span><span>Thao tác</span></div><div id="files"></div></div>
+      </section>
+      <section id="trashSection" hidden>
+        <div class="section-bar"><h2>Mục đã xóa</h2><button id="emptyTrash" type="button" class="danger" disabled>Dọn thùng rác</button></div>
+        <div id="trashRows" class="table"></div>
+      </section>
+    </main>
+  </div>
+  <input id="picker" type="file" multiple hidden>
+  <dialog id="emptyTrashDialog" aria-labelledby="emptyTrashTitle" aria-describedby="emptyTrashHelp">
+    <h2 id="emptyTrashTitle">Dọn thùng rác?</h2>
+    <p id="emptyTrashHelp"></p>
+    <p id="emptyTrashError" class="formError" role="alert"></p>
+    <div class="actions"><button type="button" id="cancelEmptyTrash" class="secondary" autofocus>Hủy</button><button type="button" id="confirmEmptyTrash" class="danger">Xóa vĩnh viễn</button></div>
+  </dialog>
+  <dialog id="previewDialog" aria-labelledby="previewTitle">
+    <div class="preview-bar"><h2 id="previewTitle"></h2><button id="closePreview" class="secondary" autofocus>Đóng</button></div>
+    <div id="previewStage"></div><p id="previewStatus" role="status"></p>
+    <div class="actions"><a id="previewDownload" class="primary" download>Tải ảnh xuống</a></div>
+  </dialog>
+  <dialog id="batchDialog" aria-labelledby="batchTitle"><form id="batchForm">
+    <h2 id="batchTitle"></h2><p id="batchHelp"></p><div id="batchLocation"><label for="batchDestination">Thư mục đích</label><select id="batchDestination"></select></div>
+    <p id="batchError" class="formError" role="alert"></p><div class="actions"><button id="cancelBatch" type="button" class="secondary" autofocus>Hủy</button><button id="confirmBatch" class="primary"></button></div>
+  </form></dialog>
+  <dialog id="editDialog" aria-labelledby="editTitle"><form id="editForm">
+    <h2 id="editTitle">Chỉnh sửa</h2>
+    <label for="editName">Tên</label><input id="editName" required maxlength="150" autocomplete="off">
+    <label for="destination">Thư mục chứa</label><select id="destination"></select>
+    <p id="editError" class="formError" role="alert"></p>
+    <div class="actions"><button id="deleteFile" type="button" class="danger">Xóa tệp</button><button id="cancelEdit" type="button" class="secondary">Hủy</button><button id="saveEdit" class="primary">Lưu thay đổi</button></div>
+  </form></dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle"><h2 id="deleteTitle">Chuyển thư mục vào thùng rác?</h2><p id="deleteHelp"></p><p id="deleteError" class="formError" role="alert"></p><div class="actions"><button id="cancelDelete" class="secondary" autofocus>Hủy</button><button id="confirmDelete" class="danger">Chuyển vào thùng rác</button></div></dialog>
+  <dialog id="folderDialog" aria-labelledby="folderTitle"><form id="folderForm"><h2 id="folderTitle">Tạo thư mục</h2><label for="folderName">Tên thư mục</label><input id="folderName" required maxlength="150" autocomplete="off"><p class="formError" role="alert" id="folderError"></p><div class="actions"><button type="button" class="secondary" id="cancelFolder">Hủy</button><button class="primary" id="createFolder">Tạo thư mục</button></div></form></dialog>
+  <dialog id="shareDialog" aria-labelledby="shareTitle"><h2 id="shareTitle">Liên kết chia sẻ</h2><strong id="shareName"></strong><p id="shareHelp"></p><label for="shareUrl" id="urlLabel" hidden>Địa chỉ tệp</label><input id="shareUrl" readonly hidden><p role="status" id="shareStatus"></p><div class="actions"><button id="closeShare" class="secondary">Đóng</button><button id="revoke" class="danger">Thu hồi liên kết</button><button id="shareAction" class="primary">Tạo liên kết</button></div></dialog>
+  <dialog id="revokeDialog" aria-labelledby="revokeTitle" aria-describedby="revokeHelp">
+    <h2 id="revokeTitle">Thu hồi liên kết?</h2><p id="revokeHelp"></p>
+    <div class="actions"><button class="secondary" id="keepShare" autofocus>Giữ liên kết</button><button class="danger" id="confirmRevoke">Thu hồi liên kết</button></div>
+  </dialog>
+  <div id="contextMenu" class="context-menu" role="menu" hidden>
+    <button id="contextOpen" role="menuitem">Mở</button>
+    <button id="contextRename" role="menuitem">Đổi tên</button>
+    <button id="contextMove" role="menuitem">Di chuyển</button>
+    <button id="contextShare" role="menuitem">Chia sẻ</button>
+    <button id="contextDownload" role="menuitem">Tải xuống</button>
+    <button id="contextInfo" role="menuitem">Thông tin thư mục</button>
+    <button id="contextDelete" role="menuitem" class="menu-danger">Chuyển vào thùng rác</button>
+  </div>
+</body></html>
+

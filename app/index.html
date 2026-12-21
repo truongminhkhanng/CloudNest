@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bản xem thử · CloudNest Drive</title>
+  <link rel="stylesheet" href="../public/drive.css">
+</head>
+<body>
+  <header><div class="brand">CloudNest <span class="light">Drive</span></div>
+    <div class="searchbox"><label for="search">Tìm kiếm</label><input id="search" type="search" placeholder="Tìm trong thư mục hiện tại"></div>
+  </header>
+  <main>
+    <p class="sub">Bản xem thử chỉ giữ thay đổi đến khi bạn đóng hoặc tải lại trang. <a class="filelink" href="http://127.0.0.1:8787/">Mở kho trên máy để lưu và chia sẻ tệp</a></p>
+    <nav id="crumbs" aria-label="Đường dẫn thư mục"></nav>
+    <div class="toolbar"><h1 id="title" tabindex="-1">Kho của tôi</h1>
+      <div class="actions"><button class="secondary" id="newFolder">Tạo thư mục</button><button class="primary" id="upload">Chọn tệp</button></div>
+    </div>
+    <div id="notice" role="status"></div>
+    <section><h2>Thư mục</h2><div id="folders"></div></section>
+    <section><h2>Tệp</h2><div class="table" id="files"></div></section>
+  </main>
+  <input type="file" id="picker" multiple hidden>
+  <dialog id="folderDialog" aria-labelledby="folderTitle">
+    <form id="folderForm"><h2 id="folderTitle">Tạo thư mục</h2>
+      <label for="folderName">Tên thư mục</label><input id="folderName" maxlength="150" required autofocus>
+      <div class="actions"><button class="secondary" type="button" id="cancel">Hủy</button><button class="primary">Tạo thư mục</button></div>
+    </form>
+  </dialog>
+  <script>
+    const byId = id => document.getElementById(id);
+    const root = { name: 'Kho của tôi', folders: [], files: [] };
+    let current = root;
+    function addFolder(name) {
+      current.folders.push({ name, parent: current, folders: [], files: [] });
+    }
+    ['Hình ảnh', 'Tài liệu'].forEach(addFolder);
+    function openFolder(folder) {
+      current = folder;
+      byId('search').value = byId('notice').textContent = '';
+      render();
+      byId('title').focus();
+    }
+    function entry(text, tag, className) {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text;
+      return element;
+    }
+    function folderButton(folder, className) {
+      const control = entry(folder.name, 'button', className);
+      control.onclick = () => openFolder(folder);
+      return control;
+    }
+    function render() {
+      byId('title').textContent = current.name;
+      const ancestors = [];
+      for (let folder = current.parent; folder; folder = folder.parent) ancestors.unshift(folder);
+      byId('crumbs').replaceChildren(...ancestors.flatMap(folder => [folderButton(folder, 'plain'), ' / ']), current.name);
+      const term = byId('search').value.trim().toLocaleLowerCase('vi');
+      const matches = item => item.name.toLocaleLowerCase('vi').includes(term);
+      const folders = current.folders.filter(matches).map(folder => folderButton(folder, 'folder'));
+      byId('folders').replaceChildren(...folders);
+      byId('folders').parentElement.hidden = !folders.length;
+      const rows = current.files.filter(matches).map(file => {
+        const row = entry('', 'div', 'row');
+        const link = entry(file.name, 'a', 'filelink');
+        link.href = file.url;
+        link.download = file.name;
+        row.append(link);
+        return row;
+      });
+      byId('files').replaceChildren(...(rows.length ? rows : [entry(term ? 'Không tìm thấy tệp. Hãy thử tên khác.' : 'Thư mục chưa có tệp. Chọn tệp từ máy để xem thử.', 'p', 'empty')]));
+    }
+    byId('search').oninput = render;
+    byId('newFolder').onclick = () => { byId('folderForm').reset(); byId('folderDialog').showModal(); };
+    byId('cancel').onclick = () => byId('folderDialog').close();
+    byId('folderName').oninput = event => event.target.setCustomValidity('');
+    byId('folderForm').onsubmit = event => {
+      event.preventDefault();
+      const field = byId('folderName');
+      const name = field.value.trim();
+      if (!name || current.folders.some(folder => folder.name === name)) {
+        field.setCustomValidity(name ? 'Tên thư mục đã được dùng. Hãy chọn tên khác.' : 'Hãy nhập tên thư mục.');
+        field.reportValidity();
+        return;
+      }
+      addFolder(name);
+      byId('search').value = '';
+      byId('folderDialog').close();
+      render();
+      byId('notice').textContent = 'Đã tạo thư mục “' + name + '”.';
+    };
+    byId('folderDialog').onclose = () => byId('folderName').setCustomValidity('');
+    byId('upload').onclick = () => byId('picker').click();
+    byId('picker').onchange = event => {
+      const files = [...event.target.files];
+      for (const file of files) current.files.push({name: file.name, url: URL.createObjectURL(file)});
+      event.target.value = byId('search').value = '';
+      render();
+      byId('notice').textContent = 'Đã thêm ' + files.length + ' tệp vào bản xem thử.';
+    };
+    render();
+  </script>
+</body>
+</html>
