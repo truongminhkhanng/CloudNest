@@ -78,8 +78,8 @@ async function main() {
       return Readable.toWeb(fs.createReadStream(path, { fd: fs.openSync(path, 'r') }));
     }
   };
-  const assets = { '/': 'index.html', '/index.html': 'index.html', '/drive.js': 'drive.js', '/drive.css': 'drive.css', '/robots.txt': 'robots.txt' };
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
+  const assets = { '/': 'index.html', '/index.html': 'index.html', '/drive.js': 'drive.js', '/drive.css': 'drive.css', '/robots.txt': 'robots.txt', '/favicon.png': 'favicon.png' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.png': 'image/png' };
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
@@ -92,7 +92,9 @@ async function main() {
       const url = new URL('http://' + host + req.url);
       if ((req.method === 'GET' || req.method === 'HEAD') && Object.hasOwn(assets, url.pathname)) {
         const name = assets[url.pathname];
-        res.writeHead(200, { 'Content-Type': types[path.extname(name)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        const mime = types[path.extname(name)];
+        const contentType = mime === 'image/png' ? mime : mime + '; charset=utf-8';
+        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         res.end(fs.readFileSync(path.join(__dirname, 'public', name)));
         return;
       }
