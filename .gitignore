@@ -7,3 +7,5 @@ data/
 .dev.vars
 .dev.vars.*
 .DS_Store
+dist/
+/target/

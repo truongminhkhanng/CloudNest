@@ -1,4 +1,7 @@
-export const MAX_FILE = 4 * 1024 * 1024;
+import { selectedSubtrees } from './cloud/folder-paths.mjs';
+export const MAX_FILE = 100_000_000;
+export const PART_SIZE = 4_000_000;
+export const FILE_TOO_LARGE = 'Hãy chọn tệp có dung lượng tối đa 100 MB.';
 export const newDrive = () => ({ folders: [], files: [] });
 
 export class DriveError extends Error {
@@ -17,7 +20,7 @@ function fail(status, message) {
 }
 
 async function readBody(request, limit) {
-  const tooLarge = () => fail(413, 'Dữ liệu quá lớn. Hãy chọn tệp tối đa 4 MiB.');
+  const tooLarge = () => fail(413, limit === MAX_FILE ? FILE_TOO_LARGE : 'Dữ liệu gửi lên vượt giới hạn.');
   if (Number(request.headers.get('content-length')) > limit) tooLarge();
   const reader = request.body?.getReader();
   const chunks = [];
@@ -52,12 +55,20 @@ async function readInput(request, limit = 4096) {
   fail(400, 'Thông tin chưa hợp lệ. Hãy kiểm tra rồi thử lại.');
 }
 
-function locationFields(input, db, currentId) {
-  const name = typeof input?.name === 'string' ? input.name.trim().normalize('NFC') : '';
-  const parentId = input?.parentId || null;
+function validName(value) {
+  const name = typeof value === 'string' ? value.trim().normalize('NFC') : '';
+  if (/[<>:"|?*]/u.test(name) || /[. ]$/u.test(name) || /^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\.|$)/iu.test(name)) {
+    fail(400, 'Tên này không dùng được trên Windows. Hãy chọn tên khác.');
+  }
   if (!name || name.length > 150 || /[\\/\u0000-\u001f\u007f]/u.test(name)) {
     fail(400, 'Hãy nhập tên từ 1 đến 150 ký tự và bỏ dấu gạch chéo.');
   }
+  return name;
+}
+
+function locationFields(input, db, currentId) {
+  const name = validName(input?.name);
+  const parentId = input?.parentId || null;
   if (parentId && !db.folders.some(folder => folder.id === parentId)) fail(404, 'Thư mục đã thay đổi. Hãy tải lại trang.');
   if ([...db.folders, ...db.files].some(item => item.id !== currentId && item.parentId === parentId && item.name.toLowerCase() === name.toLowerCase())) {
     fail(409, 'Tên này đã có trong thư mục. Hãy chọn tên khác.');
@@ -97,26 +108,48 @@ function markTrashChanged(db) {
   db.trashVersion = (db.trashVersion ?? 0) + 1;
 }
 
-function trashFolder(db, id) {
-  const folder = db.folders.find(item => item.id === id);
-  if (!folder) fail(404, 'Thư mục đã thay đổi. Hãy tải lại trang.');
-  const children = new Map();
-  for (const item of db.folders) {
-    if (!children.has(item.parentId)) children.set(item.parentId, []);
-    children.get(item.parentId).push(item.id);
+function trashSelection(db, chosen) {
+  const groups = new Map();
+  const subtrees = selectedSubtrees(db.folders, chosen);
+  const keptFolders = [], keptFiles = [];
+  function group(id) {
+    if (!groups.has(id)) groups.set(id, { id, name: '', deletedAt: new Date().toISOString(), folders: [], files: [] });
+    return groups.get(id);
   }
-  const ids = new Set([id]);
-  for (const parent of ids) {
-    for (const child of children.get(parent) || []) ids.add(child);
+  for (const folder of db.folders) {
+    const root = subtrees.get(folder.id);
+    if (root) {
+      const target = group(root);
+      if (root === folder.id) target.name = folder.name;
+      target.folders.push(folder);
+    } else keptFolders.push(folder);
   }
-  const files = db.files.filter(file => ids.has(file.parentId));
-  for (const file of files) file.share = null;
+  const found = new Set(subtrees.keys());
+  for (const file of db.files) {
+    const root = subtrees.get(file.parentId) || (chosen.has(file.id) && file.id);
+    if (root) {
+      const target = group(root);
+      if (root === file.id) target.name = file.name;
+      target.files.push({...file, share: null});
+      found.add(file.id);
+    } else keptFiles.push(file);
+  }
+  for (const id of chosen) {
+    if (!found.has(id)) fail(409, 'Danh sách đã thay đổi. Hãy tải lại kho rồi chọn lại.');
+  }
+  db.files = keptFiles;
+  db.folders = keptFolders;
   db.trash ||= [];
-  db.trash.push({ id, name: folder.name, deletedAt: new Date().toISOString(),
-    folders: db.folders.filter(item => ids.has(item.id)), files });
-  db.folders = db.folders.filter(item => !ids.has(item.id));
-  db.files = db.files.filter(file => !ids.has(file.parentId));
-  markTrashChanged(db);
+  for (const id of chosen) {
+    if (!groups.has(id)) continue;
+    db.trash.push(groups.get(id));
+    markTrashChanged(db);
+  }
+}
+
+function trashFolder(db, id) {
+  if (!db.folders.some(item => item.id === id)) fail(404, 'Thư mục đã thay đổi. Hãy tải lại trang.');
+  trashSelection(db, new Set([id]));
 }
 
 function trashFile(db, id) {
@@ -137,29 +170,35 @@ function changeSelection(db, { action, ids, parentId }) {
   if (action === 'move' && parentId !== null && typeof parentId !== 'string') {
     fail(400, 'Hãy chọn thư mục đích.');
   }
-  const entries = new Map();
-  for (const kind of ['folders', 'files']) {
-    for (const item of db[kind]) entries.set(item.id, { item, kind });
-  }
   const chosen = new Set(ids);
-  const roots = [];
-  for (const id of chosen) {
-    const entry = entries.get(id);
-    if (!entry) fail(409, 'Danh sách đã thay đổi. Hãy tải lại kho rồi chọn lại.');
-    let ancestor = entry.item.parentId;
-    const seen = new Set([id]);
-    while (ancestor && !chosen.has(ancestor)) {
-      if (seen.has(ancestor)) fail(409, 'Đường dẫn thư mục không hợp lệ.');
-      seen.add(ancestor);
-      ancestor = entries.get(ancestor)?.item.parentId;
+  if (action === 'trash') {
+    trashSelection(db, chosen);
+    return dashboardState(db);
+  }
+  const targetId = parentId || null;
+  const subtree = selectedSubtrees(db.folders, chosen);
+  const entries = new Map();
+  const names = new Map();
+  for (const list of [db.folders, db.files]) {
+    for (const item of list) {
+      if (chosen.has(item.id)) entries.set(item.id, item);
+      if (item.parentId === targetId) names.set(item.name.toLowerCase(), item.id);
     }
-    if (!ancestor) roots.push(entry);
   }
-  for (const { item, kind } of roots) {
-    if (action === 'move') updateItem(db, kind, item.id, { parentId });
-    else if (kind === 'folders') trashFolder(db, item.id);
-    else trashFile(db, item.id);
+  if (entries.size !== chosen.size) fail(409, 'Danh sách đã thay đổi. Hãy tải lại kho rồi chọn lại.');
+  if (targetId && !db.folders.some(folder => folder.id === targetId)) fail(404, 'Thư mục đã thay đổi. Hãy tải lại trang.');
+  if (subtree.has(targetId)) fail(409, 'Hãy chọn một vị trí bên ngoài thư mục đang di chuyển.');
+  const moves = [];
+  for (const id of chosen) {
+    const item = entries.get(id);
+    if (subtree.has(item.parentId)) continue;
+    const name = validName(item.name);
+    const key = name.toLowerCase();
+    if (names.has(key) && names.get(key) !== id) fail(409, 'Tên này đã có trong thư mục. Hãy chọn tên khác.');
+    names.set(key, id);
+    moves.push([item, name]);
   }
+  for (const [item, name] of moves) Object.assign(item, {name, parentId: targetId});
   return dashboardState(db);
 }
 
@@ -195,7 +234,9 @@ export async function driveApi(request, store, uuid) {
     const path = url.pathname;
     const method = request.method;
     if (method !== 'GET' && request.headers.get('origin') !== url.origin) fail(403, 'Hãy mở lại dashboard để tiếp tục.');
-    if (method === 'GET' && path === '/api/state') return json(dashboardState(await store.read()));
+    if (method === 'GET' && path === '/api/state') return json({
+      ...dashboardState(await store.read()), branch: store.branch || null, maxFileSize: MAX_FILE, uploadPartSize: store.stagePart ? PART_SIZE : 0
+    });
     if (method === 'DELETE' && path === '/api/trash') {
       const { trashVersion } = await readInput(request);
       if (!Number.isSafeInteger(trashVersion) || trashVersion < 0) fail(400, 'Hãy mở lại Thùng rác rồi xác nhận.');
@@ -237,14 +278,24 @@ export async function driveApi(request, store, uuid) {
       });
       return json(folder, 201);
     }
-    if (method === 'POST' && path === '/api/files') {
-      const bytes = await readBody(request, MAX_FILE);
+    if (method === 'POST' && path === '/api/upload-parts' && store.stagePart) {
+      return json(await store.stagePart(await readBody(request, PART_SIZE)), 201);
+    }
+    const completeUpload = path === '/api/files/complete' && store.verifyParts;
+    if (method === 'POST' && (path === '/api/files' || completeUpload)) {
+      let upload;
+      if (completeUpload) upload = await store.verifyParts(await readInput(request, 16384));
+      else if (store.prepareUpload) upload = await store.prepareUpload(request);
+      else {
+        const bytes = await readBody(request, MAX_FILE);
+        upload = { bytes, size: bytes.length };
+      }
       const blobId = uuid();
       const file = await store.change(db => {
-        const file = { id: uuid(), ...locationFields(Object.fromEntries(url.searchParams), db), blobId, size: bytes.length, createdAt: new Date().toISOString(), share: null };
+        const file = { id: uuid(), ...locationFields(Object.fromEntries(url.searchParams), db), blobId, size: upload.size, createdAt: new Date().toISOString(), share: null };
         db.files.push(file);
         return file;
-      }, { id: blobId, bytes });
+      }, { id: blobId, ...upload });
       return json(file, 201);
     }
     const sharing = /^\/api\/files\/([\w-]+)\/share$/.exec(path);
@@ -263,7 +314,7 @@ export async function driveApi(request, store, uuid) {
       if (file) {
         const type = inlineTypes[file.name.split('.').pop().toLowerCase()];
         const disposition = download[1] === 's' && typeof type === 'string' ? 'inline' : 'attachment';
-        return new Response(await store.bytes(file.blobId), { headers: {
+        return new Response(await store.bytes(file.blobId, file.storage, file.legacyParts), { headers: {
           'Content-Type': typeof type === 'string' ? type : 'application/octet-stream',
           'Content-Disposition': disposition + "; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16)),
           'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
@@ -277,4 +328,3 @@ export async function driveApi(request, store, uuid) {
     return json({ error: 'Kho lưu trữ chưa phản hồi. Hãy thử lại sau.' }, 503);
   }
 }
-

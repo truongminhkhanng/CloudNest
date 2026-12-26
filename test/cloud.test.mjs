@@ -21,7 +21,8 @@ test('GitHub adapter commits file and manifest together and retries competing he
     else if (path === '/contents/cloudnest/db.json?ref=' + head) {
       if (!manifest) return Response.json({}, { status: 404 });
       result = { sha: manifestSha };
-    } else if (path === '/git/blobs') {
+    } else if (path === '/contents/pc-nas.json?ref=' + head) return Response.json({}, { status: 404 });
+    else if (path === '/git/blobs') {
       creates++;
       blobs.set(fileSha, body.content);
       result = { sha: fileSha };

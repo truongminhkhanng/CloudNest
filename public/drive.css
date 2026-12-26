@@ -167,4 +167,8 @@ button.item-name { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .selection-tools [aria-pressed=true] { background: var(--selected); color: var(--ink); }
 .selection-tools span { font-size: .9rem; }
 #batchDestination { max-width: 100%; }
+.branch-current { margin: 0 .75rem .5rem; font-size: .85rem; overflow-wrap: anywhere; }
+.branch-current:empty { display: none; }
+#folders > .empty { grid-column: 1 / -1; }
+#copyConnection { max-width: 100%; overflow-wrap: anywhere; }
 #previewStage object { display: block; width: 100%; height: min(65dvh, 720px); }

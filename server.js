@@ -1,4 +1,6 @@
 const http = require('node:http');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -71,7 +73,10 @@ async function main() {
         fs.rmdirSync(lock);
       }
     },
-    bytes(id) { return fs.readFileSync(blobPath(id)); }
+    bytes(id) {
+      const path = blobPath(id);
+      return Readable.toWeb(fs.createReadStream(path, { fd: fs.openSync(path, 'r') }));
+    }
   };
   const assets = { '/': 'index.html', '/index.html': 'index.html', '/drive.js': 'drive.js', '/drive.css': 'drive.css', '/robots.txt': 'robots.txt' };
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
@@ -93,23 +98,13 @@ async function main() {
       }
       const init = { method: req.method, headers: req.headers };
       if (!['GET', 'HEAD'].includes(req.method)) {
-        const limit = url.pathname === '/api/files' ? 4194304 : url.pathname === '/api/selection' ? 65536 : 4096;
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size <= limit) chunks.push(chunk);
-        }
-        if (size > limit) {
-          res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ error: 'Dữ liệu quá lớn. Hãy chọn tệp tối đa 4 MiB.' }));
-          return;
-        }
-        init.body = Buffer.concat(chunks);
+        init.body = req;
+        init.duplex = 'half';
       }
       const result = await driveApi(new Request(url, init), store, randomUUID);
       res.writeHead(result.status, Object.fromEntries(result.headers));
-      res.end(Buffer.from(await result.arrayBuffer()));
+      if (result.body) await pipeline(Readable.fromWeb(result.body), res);
+      else res.end();
     } catch {
       if (!res.headersSent) res.writeHead(500);
       res.end();

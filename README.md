@@ -1,66 +1,90 @@
-# CloudNest Drive
+# CloudNest Unified
 
 © 2026 truongminhkhang.com
 
-## Chạy trên máy
+CloudNest mở cùng một repo GitHub riêng trong File Explorer và trên một domain chạy Cloudflare Workers. Bạn có thể bật từng phần riêng. Khi cả hai cùng chạy, hãy chọn **cùng repo và cùng nhánh**. Tắt máy Windows xong, domain vẫn đọc và ghi trực tiếp vào GitHub.
 
-Cần Node.js 18 trở lên. Trong thư mục dự án, chạy `npm start` và mở http://127.0.0.1:8787. Bản local dùng thư viện có sẵn của Node. Dừng bằng Ctrl+C. Có thể đặt biến môi trường `PORT` để đổi cổng.
+## Dùng chung nhánh của domain và Windows
 
-Chọn **Mới → Tạo thư mục**. Bấm một lần để chọn, bấm đúp hoặc nhấn Enter để mở. Trong thư mục, chọn **Mới → Tải tệp lên**. Mỗi tệp tối đa 4 MiB. Bấm đúp vào ảnh để xem trước, hoặc vào tệp khác để tải xuống. Mở menu **⋮ → Chia sẻ → Tạo liên kết** để cấp một URL riêng cho tệp. Liên kết ảnh PNG, JPEG, GIF, WebP và AVIF dùng được trong thuộc tính `src` của thẻ ảnh. Trong mục **Tệp đang chia sẻ**, chọn **Quản lý liên kết → Thu hồi liên kết** để ngừng phục vụ tệp qua URL đó. Các bản sao đã tải về vẫn thuộc người nhận.
+1. Trên domain, mở **Chọn nhánh dữ liệu**. Gõ một phần tên vào **Lọc nhanh nhánh**, chọn nhánh rồi xem nhánh có danh mục CloudNest, NAS cũ hay đang trống.
+2. Bấm **Dùng chung với Windows**. Web chuyển sang nhánh vừa chọn và sao chép liên kết chứa tên repo và nhánh. Nếu trình duyệt yêu cầu sao chép thủ công, liên kết sẽ hiện ngay bên dưới. Để chỉ đổi nhánh trên web, chọn **Dùng nhánh này**.
+3. Mở app Windows. Nếu đang gắn ổ khác, chờ tải lên xong rồi bấm **Tắt ổ**. Dán liên kết vào **Repo hoặc liên kết nhánh**. Bấm **Kết nối GitHub** để app quét và chọn đúng nhánh. Bấm **Gắn ổ đã chọn** rồi **Mở trong Explorer**.
 
-Local chỉ lắng nghe trên 127.0.0.1. Người dùng hoặc tiến trình có quyền truy cập localhost có thể mở dashboard. URL local chỉ dùng trên máy đang chạy ứng dụng. Dùng địa chỉ HTTPS của Worker cho người nhận bên ngoài.
+Khi chỉ nhập tên repo, bạn cũng có thể tự chọn trong danh sách **Nhánh dữ liệu**. Bấm **Quét lại nhánh** để cập nhật danh sách sau khi tạo hoặc đổi tên nhánh trên GitHub. Mỗi thiết bị nhớ lựa chọn riêng. Để tiếp tục thấy cùng thư mục sau khi đổi nhánh, chọn lại trên cả hai.
 
-Mở thư mục cần xóa, chọn **Xóa thư mục → Chuyển vào thùng rác**. Cả cây thư mục sẽ rời kho và các liên kết chia sẻ trong đó bị thu hồi. Để lấy lại, mở **Thùng rác → Khôi phục**. Nếu thư mục cha đã bị xóa riêng, khôi phục cha trước. Nếu tên cũ đã có người dùng, thư mục được khôi phục với hậu tố riêng. Tệp trong thùng rác vẫn chiếm dung lượng. Muốn chia sẻ lại sau khi khôi phục, hãy tạo liên kết mới.
+## Dùng trên Windows
 
-Để xóa vĩnh viễn, mở **Thùng rác → Dọn thùng rác**. Kiểm tra tổng số mục rồi xác nhận. Thao tác áp dụng cho cả nội dung thư mục và các mục đang ẩn do bộ lọc. Sau khi dọn, CloudNest không còn khôi phục được các mục này. Bản sao lưu riêng và lịch sử commit của repo GitHub vẫn có thể chứa nội dung cũ.
+1. Cài [Git for Windows](https://gitforwindows.org/) với Git Credential Manager và [WinFsp](https://winfsp.dev/rel/). App Windows x64 dùng .NET Framework 4.8.
+2. Mở `CloudNest-Windows.exe` (trong gói dự án ở `dist\windows`). File này chứa cả giao diện và thành phần quét nhánh, và tự đặt chúng vào thư mục ứng dụng của tài khoản Windows.
+3. Nhập URL **repo dữ liệu private** hoặc `owner/repo`, bấm **Kết nối GitHub** rồi đăng nhập nếu được yêu cầu. Khi app hiển thị danh sách, chọn nhánh rồi chọn ký tự ổ còn trống (mặc định **U:**). Với repo mới, hãy tạo một README trên GitHub để có commit và nhánh đầu tiên. Tài khoản kết nối cần quyền ghi lên nhánh đó.
+   Nhánh có nhãn **NAS cũ** mở trực tiếp danh mục `pc-nas.json`. Nhánh **CloudNest** dùng chung danh mục với web. Để tạo nhánh riêng, chọn nhánh nguồn rồi bấm **Tạo nhánh…**. Nhánh mới bắt đầu với cùng các tệp tại thời điểm tạo. Tắt ổ đang gắn trước khi kết nối sang nhánh khác.
+4. Chọn **Gắn ổ đã chọn**. App nhớ repo, nhánh và ký tự ổ theo tài khoản Windows. Git Credential Manager quản lý thông tin đăng nhập. Nếu GitHub thu hồi quyền, bấm **Kết nối GitHub** để đăng nhập lại.
+   Ký tự ổ chỉ quyết định đường dẫn trong Explorer. Để đổi từ N: sang U: trên cùng dữ liệu, chờ trạng thái **Đã đồng bộ**, chọn **Tắt ổ**, giữ nguyên repo và nhánh, chọn **U:** nếu còn trống rồi bấm **Gắn ổ đã chọn**. Các lối tắt và ứng dụng dùng đường dẫn N: cần chuyển sang U:.
+5. Chọn **Mở trong Explorer** để tạo thư mục, sao chép, đổi tên, đọc hoặc xóa tệp. **Hoạt động đồng bộ** hiển thị phần tệp đang gửi, kết quả hoặc lỗi. Đóng cửa sổ cài đặt vẫn cho phép ổ chạy. Dùng **Tắt ổ** khi cần tháo.
+6. **Bật ổ khi đăng nhập Windows** được chọn sẵn và áp dụng khi kết nối thành công. Nếu chuyển bộ chương trình sang đường dẫn mới, mở app ở chỗ mới rồi tắt/bật lại tùy chọn này.
 
-Dashboard và bản xem thử có thẻ `noindex`. Máy chủ gửi `X-Robots-Tag: noindex` trên cả phản hồi tệp chia sẻ. `/robots.txt` cho phép trình thu thập đọc chỉ thị này.
+Máy kết nối ra GitHub qua HTTPS. App ổ đĩa không mở cổng nhận kết nối. Chỉ danh mục, hàng chờ ghi và cài đặt nằm ở `%LOCALAPPDATA%\CloudNest Unified`. Duyệt thư mục tải metadata. Đọc nội dung mới lấy phần tệp cần dùng vào RAM. Tệp đang gửi cần chỗ trống tạm trên máy. Sau khi đồng bộ thành công, app dọn các phần chờ. Explorer có thể hiển thị dung lượng của ổ chứa hàng chờ. Các ứng dụng Windows có thể tạo bản tạm riêng khi mở tài liệu.
 
-### Dữ liệu
+## Dùng trên domain
 
-Trong dashboard, chọn **Loại mục** để lọc thư mục, PDF, hình ảnh hoặc các nhóm tệp khác. Có thể nhập thêm tên để thu hẹp kết quả. Bộ lọc tìm trong toàn kho khi ở **Kho của tôi**, hoặc trong danh sách đang xem khi ở **Thùng rác** và **Tệp đang chia sẻ**.
+1. Tạo ứng dụng **Self-hosted** cho toàn bộ hostname của bạn trong Cloudflare Zero Trust → Access controls → Applications. Chọn phương thức xác thực, ví dụ mã dùng một lần qua email. Thêm policy **Allow → Include → Emails** với từng địa chỉ được phép. Sao chép **Application Audience (AUD)** và địa chỉ team dạng `https://<team>.cloudflareaccess.com`.
+2. Trong ứng dụng Access, chọn **Edit → Overview → Session Duration → 1 month** (30 ngày, 720 giờ). Đặt thời hạn của policy Allow theo thời hạn ứng dụng. Chính sách đăng nhập của tổ chức, việc thu hồi phiên và cookie của trình duyệt ảnh hưởng đến lần đăng nhập tiếp theo. Cửa sổ ẩn danh có thể bỏ cookie khi đóng. [Quản lý phiên Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/)
+3. Trong `wrangler.toml`, bật `routes` và điền hostname thực thuộc zone Cloudflare. Bật `[vars]`, điền `GITHUB_REPO`, `GITHUB_BRANCH`, `ACCESS_ISSUER`, `ACCESS_AUD`. Chọn hostname riêng để chạy song song với bản Cloudflare cũ. Mặc định Worker có tên `cloudnest-unified`.
+4. Tạo GitHub fine-grained token chỉ cho repo dữ liệu với **Contents: Read and write**. Ở thư mục gốc dùng Node.js 24, chạy từng lệnh bên dưới. Wrangler nhận token ở dấu nhắc của lệnh secret.
 
-Bấm đúp PDF hoặc chọn **⋮ → Xem PDF** để đọc ngay trong dashboard. Nút **Tải PDF xuống** cũng có trong cửa sổ xem trước.
+```sh
+npm ci
+npx wrangler login
+npx wrangler secret put GITHUB_TOKEN
+npm run cloud:deploy
+```
 
-Để di chuyển hoặc đưa nhiều mục vào thùng rác, chọn **Chọn nhiều mục**, bấm các mục cần xử lý rồi chọn thao tác. Trên máy tính, dùng Ctrl (⌘ trên Mac) để chọn từng mục, Shift để chọn một dải. Khi tên mục có tiêu điểm, phím cách bật hoặc bỏ chọn mục đó, Ctrl+A (⌘A) chọn tất cả kết quả đang hiển thị. Mỗi lần xử lý tối đa 1.000 mục. Nếu có tên trùng ở đích, cả nhóm vẫn ở nguyên vị trí cũ.
+5. Mở domain bằng trình duyệt, đăng nhập bằng email được phép. Bảo vệ mặc định phủ toàn hostname bao gồm cả đường dẫn chia sẻ `/s/…`. Nếu bạn chủ động cho phép người bên ngoài xem link đã chia sẻ, hãy áp dụng ngoại lệ Access riêng chỉ cho `/s/*`. Worker chỉ phục vụ tệp đang có mã chia sẻ hợp lệ. Có thể thu hồi mã trong dashboard. Dashboard và API quản lý luôn cần Access. Trong menu **Chọn nhánh dữ liệu**, chọn đúng nhánh mà app Windows đang dùng. Lựa chọn web được lưu trong cookie bảo mật 30 ngày của trình duyệt. App Windows lưu lựa chọn riêng theo tài khoản Windows, nên hai bên có thể dùng cùng nhánh hoặc chạy trên hai nhánh độc lập.
 
-Để đổi tên hoặc di chuyển tệp, mở menu **⋮** hoặc bấm chuột phải rồi chọn **Đổi tên** hoặc **Di chuyển**. Với thư mục, mở thư mục rồi chọn **Chỉnh sửa thư mục**. Sửa tên hoặc chọn **Thư mục chứa** và bấm **Lưu thay đổi**. URL chia sẻ hiện có tiếp tục hoạt động. Để xóa riêng một tệp, chọn **⋮ → Chuyển vào thùng rác** rồi xác nhận. Có thể khôi phục từ **Thùng rác**. Khi trùng tên, tệp khôi phục được thêm hậu tố trước phần mở rộng thông thường.
+Giới hạn ứng dụng là **100.000.000 byte/tệp**. Web tách tệp lớn thành các phần tối đa **4.000.000 byte**. Đủ phần mới công bố tệp. Web và máy tính đọc cùng định dạng `cloudnest/db.json` và `cloudnest/files/`. Web cũng đọc và ghi trực tiếp nhánh NAS cũ có `pc-nas.json` để chọn cùng nhánh với app đang dùng định dạng cũ. Các quota của tài khoản GitHub và Cloudflare vẫn áp dụng.
 
-Local giữ cấu trúc thư mục ở `data/db.json` và nội dung tệp ở `data/blobs/`. Có thể đặt `CLOUDNEST_DATA_DIR` để dùng thư mục khác. Sao lưu cả thư mục khi đã dừng ứng dụng. Nếu máy ngắt đúng lúc đang ghi và lần ghi tiếp theo luôn báo bận, dừng mọi tiến trình CloudNest đang dùng thư mục dữ liệu, sao lưu rồi bỏ thư mục khóa rỗng `data/.write-lock`. Khởi động lại để tiếp tục.
+## Đồng bộ và khôi phục
 
-## Đưa lên subdomain bằng Cloudflare
+- Ổ kiểm tra nhánh định kỳ khoảng 10 giây. Hãy đóng tệp sau khi sửa để app gửi phiên bản hoàn chỉnh. Mở lại tab web hoặc chờ khoảng một phút ở dashboard để thấy thay đổi. Có thể tải lại ngay.
+- Các thay đổi độc lập được hợp nhất. Nếu hai bên đổi cùng một mục theo hai cách khác nhau, app giữ bản đã công bố trên GitHub và giữ hàng chờ cục bộ. Khi mất mạng, đóng tệp và giữ nguyên thư mục dữ liệu của app để lần bật sau gửi lại được.
+- Khi nhận báo xung đột, sao chép tệp cục bộ cần giữ từ ổ ảo ra thư mục khác. Tắt ổ, chọn **Xử lý xung đột**, rồi bật lại. App giữ riêng danh mục và các phần chờ trong thư mục `.backup-…` cạnh dữ liệu app. Sao chép bản đã giữ trở lại với tên mới nếu cần.
+- Xóa trong Explorer đưa mục vào **Thùng rác** trên web sau khi đồng bộ. Web hỗ trợ khôi phục hoặc dọn thùng rác. Lịch sử Git vẫn có thể chứa các phiên bản trước.
+- Repo web CloudNest cũ có thể dùng trực tiếp nếu tên mục hợp lệ trên Windows. Nếu được báo tên không hợp lệ, đổi tên mục đó trên web. Bản NAS cũ dùng nhánh riêng và danh mục `pc-nas.json`. App Windows có thể kết nối trực tiếp vào nhánh NAS cũ. Khi web và app cùng chọn nhánh NAS cũ, thay đổi tệp và thư mục được ghi lại theo `pc-nas.json` và `parts/` để app đọc được. Web lưu thùng rác và liên kết chia sẻ của nhánh NAS cũ trong `cloudnest/legacy-web.json`, cùng commit với danh mục. Có thể khôi phục trên web các mục được chuyển vào thùng rác từ web sau khi cập nhật. Thao tác xóa trong Explorer trên nhánh NAS cũ vẫn bỏ mục khỏi danh mục. Bộ này không tự di chuyển dữ liệu cũ.
 
-Bản Worker phục vụ cùng dashboard, xác minh tài khoản qua Cloudflare Access và lưu dữ liệu vào repo GitHub private. Local và Worker dùng hai kho độc lập. Chỉ tải các tệp muốn dùng online vào dashboard của Worker. Cần Node.js 22.19+ để dùng phiên bản Wrangler trong lockfile.
+## Mang mã nguồn lên GitHub và tạo phiên bản
 
-1. Tạo một **repo GitHub private dành riêng cho dữ liệu**, khởi tạo README để có nhánh đầu tiên. Tạo fine-grained token chỉ cho repo đó với quyền **Contents: Read and write**. Nhánh lưu trữ phải cho phép token cập nhật trực tiếp. Mỗi lần ghi là một commit, nên nội dung và các phiên bản cũ tiêu tốn dung lượng repo.
-2. Chọn subdomain trong một zone đang quản lý tại Cloudflare. Trong Zero Trust → Access → Applications, tạo ứng dụng **Self-hosted** cho toàn bộ subdomain. Thêm chính sách **Allow** cho email được phép và bật phương thức đăng nhập, ví dụ mã dùng một lần qua email. Ghi lại **Application Audience (AUD)** và địa chỉ team dạng `https://<team>.cloudflareaccess.com`.
-3. Để nhúng tệp vào website khác, trong ứng dụng Access mở **Edit → Destinations → Public path overrides → Manage public paths**. Thêm hai đường dẫn công khai `/s/*` và `/robots.txt`, chọn **Apply → Save**. Người có URL chia sẻ còn hiệu lực đọc được tệp. Dashboard và API quản lý vẫn yêu cầu đăng nhập. [Hướng dẫn Cloudflare](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/#make-specific-paths-public)
-4. Trong `wrangler.toml` đã có mẫu. Bỏ dấu `#` ở dòng `routes`, khối `[vars]` và bốn dòng cấu hình bên dưới. Điền thông tin của bạn theo mẫu sau (subdomain chỉ gồm tên máy, không có `https://` hoặc đường dẫn).
+Đưa **toàn bộ mã nguồn, kể cả `.github/workflows/release.yml`**, lên repo mã nguồn của bạn. Repo mã nguồn có thể tách riêng repo dữ liệu. Thư mục `dist` chứa bản Windows dựng sẵn trong ZIP mang về, được bỏ qua khi commit mã nguồn. Quy trình build tạo lại thư mục này.
 
-   ```toml
-   routes = [{ pattern = "<subdomain>", custom_domain = true }]
-   ```
+- Vào **Actions → Build CloudNest → Run workflow** để build thử. Trong lần chạy thành công, mục **Artifacts** có Windows x64, macOS Apple Silicon và Linux x64.
+- Muốn xuất bản GitHub Release, tạo và đẩy một tag dạng `v1.0.0` trên commit có workflow. Khi web và ba job desktop đạt, workflow đính kèm các gói cùng SHA-256 vào Release của tag. Cho phép GitHub Actions hoạt động trong repo và cho job release quyền ghi Contents. Pipeline không cần token của repo dữ liệu hoặc tài khoản Cloudflare.
+- Windows có giao diện cài đặt. macOS và Linux dùng dòng lệnh để kết nối và gắn ổ. macOS cần [macFUSE](https://macfuse.github.io/), Linux cần FUSE 2 và quyền dùng `/dev/fuse`. Cài Git + Git Credential Manager, cấu hình Git dùng trình quản lý thông tin đăng nhập của tài khoản hệ điều hành. Sau khi giải nén:
 
-   ```toml
-   [vars]
-   GITHUB_REPO = "<owner>/<repo-private>"
-   GITHUB_BRANCH = "<nhánh>"
-   ACCESS_ISSUER = "https://<team>.cloudflareaccess.com"
-   ACCESS_AUD = "<application-aud-của-dashboard>"
-   ```
+```sh
+./cloudnest connect
+mkdir -p "$HOME/CloudNest"
+./cloudnest mount "$HOME/CloudNest"
+```
 
-5. Để triển khai bằng trình duyệt, đưa mã ứng dụng vào một repo GitHub dành cho mã nguồn. Đặt `package.json`, `package-lock.json`, `wrangler.toml`, `drive.mjs`, `server.js` và các thư mục `public/`, `cloud/`, `test/` ở gốc repo. Kết nối **repo mã nguồn** với Cloudflare Workers Builds. Chọn tên Worker `cloudnest-drive`, thư mục gốc của repo, build command `npm test` và deploy command `npx wrangler deploy`. Cấu hình route và vars ở bước 4 phải có trong nhánh triển khai. Trong phần **Settings → Variables and Secrets** của Worker, thêm runtime secret `GITHUB_TOKEN` cho repo dữ liệu rồi lưu và triển khai. Khi tải tệp, Worker ghi thẳng vào repo dữ liệu. Tách hai repo giúp mỗi lần tải tệp không kích hoạt build lại ứng dụng. [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+Giữ tiến trình mount chạy, mở thư mục trong Finder hoặc trình quản lý tệp. Dùng Ctrl+C để tháo ổ. Ở terminal khác dùng `./cloudnest status` để đọc lần cập nhật gần nhất. Lệnh `recover` hoạt động khi đã tháo ổ và lưu riêng hàng chờ như trên Windows.
 
-   Nếu triển khai qua CLI, chạy `npm ci`, `npm test`, `npm run cloud:build`, rồi `npx wrangler login`. Chạy `npm run cloud:deploy`, sau đó `npx wrangler secret put GITHUB_TOKEN` và nhập token tại lời nhắc.
-6. Mở subdomain trong cửa sổ riêng tư, kiểm tra đăng nhập bằng email được phép, tải tệp lên, tạo liên kết, mở liên kết bằng trình duyệt chưa đăng nhập rồi thu hồi và mở lại để kiểm tra. Với tệp nhúng, dùng nguyên URL HTTPS do dashboard tạo.
+## Kiểm thử và build lại
 
-Worker chạy theo yêu cầu. Không cần VPS hay mở máy cá nhân cho bản online. Chi phí phụ thuộc gói, tên miền và mức sử dụng. Kiểm tra hạn mức Workers, Access và GitHub cho tài khoản trước khi dùng làm kho chính.
+Lõi danh mục trong `rust/catalog` xử lý quan hệ giữa thư mục cha và con. Worker dùng bản WebAssembly khi dựng đường dẫn, nhận diện mục NAS cũ và xử lý vùng chọn nhiều thư mục. Ổ Windows gọi cùng thư viện qua DLL để dựng đường dẫn và lập chỉ mục liệt kê thư mục. Engine có bản WebAssembly nhúng để dùng khi thiếu DLL hoặc chạy trên hệ điều hành khác. Trình khởi động Windows nằm trong `rust/launcher`. WinForms phụ trách giao diện, Go phụ trách gắn ổ và đồng bộ, JavaScript phụ trách API web và gọi GitHub.
 
-[Tài liệu Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) · [Cloudflare Workers Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [GitHub Git references](https://docs.github.com/en/rest/git/refs)
+Để build từ mã nguồn, cài Rust stable và PowerShell 7, rồi chạy từ thư mục gốc.
 
-## Kiểm tra
+```powershell
+rustup target add wasm32-unknown-unknown
+cargo test --workspace --locked
+./rust/build-catalog.ps1
+```
 
-`npm test` kiểm tra local trên kho tạm và adapter GitHub bằng API mô phỏng. `npm run cloud:build` đóng gói Worker ở chế độ dry-run. Dashboard dùng chung cho local và Worker nằm trong `public/`. Chọn **Lưới** để duyệt ảnh thu nhỏ hoặc **Danh sách** để xem các thao tác theo dòng. Chọn **⋮ → Xem ảnh** để mở bản xem trước riêng tư, bấm Esc để đóng. Trong **Liên kết chia sẻ**, chọn **Thu hồi liên kết** và xác nhận để ngừng chia sẻ.
+Sau khi sửa lõi Rust, chạy lại script trước khi thử các client. Đo thời gian dựng đường dẫn bằng `node rust/bench-folders.mjs`.
 
-`app/index.html` là bản xem thử mở trực tiếp trên máy, có thể chọn tệp và tạo thư mục tạm trong tab. Dùng dashboard local hoặc subdomain Worker để lưu lâu dài.
+Từ thư mục gốc chạy `npm ci`, `npm test`, `npm run cloud:build`. Lệnh cuối build thử Worker trên máy. Trong `windows`, chạy `go test -v ./...` (Go theo `go.mod`, Node 24 cho fixture liên thông). Trên Windows đặt `CGO_ENABLED=0`. Đặt thêm `PCNAS_MOUNT_TEST=yes` nếu có WinFsp để kiểm thử trên một ổ tạm X:, Y: hoặc Z: chưa được dùng. Đóng gói app Windows bằng PowerShell từ thư mục gốc:
 
+```powershell
+.\desktop\build.ps1
+```
+
+Các bài thử dùng repo GitHub mô phỏng và kho tạm. Chúng kiểm tra đọc theo nhu cầu, khôi phục hàng chờ, đọc/ghi chéo giữa hai client, đổi tên, thùng rác, xung đột, Access JWT và toàn vẹn tệp 100 MB. Kiểm thử qua tài khoản GitHub, domain Access và driver Mac/Linux thực hiện trên môi trường đích.

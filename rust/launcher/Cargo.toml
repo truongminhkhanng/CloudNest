@@ -1,0 +1,13 @@
+[package]
+name = "cloudnest-launcher"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+bundle = []
+
+[[bin]]
+name = "cloudnest-launcher"
+path = "src/main.rs"
+required-features = ["bundle"]

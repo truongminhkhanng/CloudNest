@@ -1,6 +1,6 @@
 {
   "name": "cloudnest-drive",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "start": "node server.js",
@@ -9,7 +9,20 @@
     "cloud:build": "wrangler deploy --dry-run",
     "cloud:deploy": "wrangler deploy"
   },
-  "engines": { "node": ">=18" },
-  "dependencies": { "jose": "^6.1.0" },
-  "devDependencies": { "wrangler": "^4.50.0" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "jose": "^6.1.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  },
+  "imports": {
+    "#catalog-module": {
+      "workerd": "./cloud/catalog-worker.mjs",
+      "browser": "./cloud/catalog-worker.mjs",
+      "default": "./cloud/catalog-node.mjs"
+    }
+  }
 }

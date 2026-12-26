@@ -52,7 +52,7 @@ test('nested folders, persistent file bytes, private URLs and revocation', async
   assert.equal(file.share, null);
   assert.equal((await api(path, 'POST', bytes)).status, 409);
   assert.equal((await api('/api/files?name=test&parentId=missing', 'POST', bytes)).status, 404);
-  assert.equal((await api('/api/files?name=big', 'POST', Buffer.alloc(4194305))).status, 413);
+  assert.equal((await api('/api/files?name=big', 'POST', Buffer.alloc(100_000_001))).status, 413);
   assert.equal((await api('/files/db.json')).status, 404);
   assert.equal((await fetch(base + '/api/folders', { method: 'POST', body: '{}' })).status, 403);
   const sharePath = '/api/files/' + file.id + '/share';
@@ -124,7 +124,8 @@ test('nested folders, persistent file bytes, private URLs and revocation', async
   assert.equal((await batch('trash', [first.id, 'missing'])).status, 409);
   const unchanged = await (await api('/api/state')).json();
   assert.equal(unchanged.folders.find(item => item.id === first.id).parentId, null);
-  const childFolder = await folder('Con', first.id);
+  assert.equal((await api('/api/folders','POST',JSON.stringify({name:'Con', parentId:first.id}))).status, 400);
+  const childFolder = await folder('Thư mục con', first.id);
   assert.equal((await batch('move', [first.id, childFolder.id], childFolder.id)).status, 409);
   const grouped = await (await batch('move', [childFolder.id, first.id, file.id], target.id)).json();
   assert.equal(grouped.folders.find(item => item.id === first.id).parentId, target.id);
@@ -161,4 +162,3 @@ test('nested folders, persistent file bytes, private URLs and revocation', async
   assert.equal((await api('/api/state')).status, 503);
   assert.equal(await readFile(join(dir, 'db.json'), 'utf8'), 'invalid');
 });
-

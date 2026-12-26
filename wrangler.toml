@@ -1,4 +1,4 @@
-name = "cloudnest-drive"
+name = "cloudnest-unified"
 main = "cloud/worker.mjs"
 compatibility_date = "2025-11-01"
 compatibility_flags = ["fetch_redirect_error"]
@@ -18,4 +18,3 @@ run_worker_first = true
 # GITHUB_BRANCH = "main"
 # ACCESS_ISSUER = "https://<team>.cloudflareaccess.com"
 # ACCESS_AUD = "<application-aud>"
-
