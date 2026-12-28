@@ -58,7 +58,7 @@ async function readInput(request, limit = 4096) {
 function validName(value) {
   const name = typeof value === 'string' ? value.trim().normalize('NFC') : '';
   if (/[<>:"|?*]/u.test(name) || /[. ]$/u.test(name) || /^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\.|$)/iu.test(name)) {
-    fail(400, 'Tên này không dùng được trên Windows. Hãy chọn tên khác.');
+    fail(400, 'Kho tệp không hỗ trợ tên này. Hãy chọn tên khác.');
   }
   if (!name || name.length > 150 || /[\\/\u0000-\u001f\u007f]/u.test(name)) {
     fail(400, 'Hãy nhập tên từ 1 đến 150 ký tự và bỏ dấu gạch chéo.');
@@ -235,7 +235,7 @@ export async function driveApi(request, store, uuid) {
     const method = request.method;
     if (method !== 'GET' && request.headers.get('origin') !== url.origin) fail(403, 'Hãy mở lại dashboard để tiếp tục.');
     if (method === 'GET' && path === '/api/state') return json({
-      ...dashboardState(await store.read()), branch: store.branch || null, maxFileSize: MAX_FILE, uploadPartSize: store.stagePart ? PART_SIZE : 0
+      ...dashboardState(await store.read()), ...(store.repo && { repo: store.repo }), branch: store.branch || null, maxFileSize: MAX_FILE, uploadPartSize: store.stagePart ? PART_SIZE : 0
     });
     if (method === 'DELETE' && path === '/api/trash') {
       const { trashVersion } = await readInput(request);

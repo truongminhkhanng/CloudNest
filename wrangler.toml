@@ -16,5 +16,6 @@ run_worker_first = true
 # [vars]
 # GITHUB_REPO = "<owner>/<repo-private>"
 # GITHUB_BRANCH = "main"
+# GITHUB_REPOS = "<owner>/<repo-private-khac>,<owner>/<repo-private-thu-ba>"
 # ACCESS_ISSUER = "https://<team>.cloudflareaccess.com"
 # ACCESS_AUD = "<application-aud>"

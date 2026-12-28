@@ -4,11 +4,17 @@
 
 CloudNest mở cùng một repo GitHub riêng trong File Explorer và trên một domain chạy Cloudflare Workers. Bạn có thể bật từng phần riêng. Khi cả hai cùng chạy, hãy chọn **cùng repo và cùng nhánh**. Tắt máy Windows xong, domain vẫn đọc và ghi trực tiếp vào GitHub.
 
-## Dùng chung nhánh của domain và Windows
+## Sử dụng giao diện web
+
+Mở **Tổng quan** để truy cập nhanh các tệp trong kho. Trên máy tính, bấm một lần để chọn, bấm đúp để mở. Trên màn hình cảm ứng, chạm vào tên để mở. Menu ba chấm có các thao tác như đổi tên, di chuyển và gắn sao. **Gần đây** và **Có gắn sao** được lưu riêng cho từng repo và nhánh trong trình duyệt đang dùng.
+
+Kéo tệp vào thư mục đích hoặc chọn **Tải tệp lên**. Mở **Hoạt động** ở góc phải để xem đợt tải gần nhất của tab, thư mục đích và kết quả từng tệp. Giữ tab mở trong khi tải. Trên domain, trạng thái **Đã lưu trên GitHub** xuất hiện sau khi kho xác nhận. Trong bản chạy cục bộ với Node, tệp được lưu vào thư mục dữ liệu trên máy.
+
+## Dùng cùng nhánh trên nhiều thiết bị
 
 1. Trên domain, mở **Chọn nhánh dữ liệu**. Gõ một phần tên vào **Lọc nhanh nhánh**, chọn nhánh rồi xem nhánh có danh mục CloudNest, NAS cũ hay đang trống.
-2. Bấm **Dùng chung với Windows**. Web chuyển sang nhánh vừa chọn và sao chép liên kết chứa tên repo và nhánh. Nếu trình duyệt yêu cầu sao chép thủ công, liên kết sẽ hiện ngay bên dưới. Để chỉ đổi nhánh trên web, chọn **Dùng nhánh này**.
-3. Mở app Windows. Nếu đang gắn ổ khác, chờ tải lên xong rồi bấm **Tắt ổ**. Dán liên kết vào **Repo hoặc liên kết nhánh**. Bấm **Kết nối GitHub** để app quét và chọn đúng nhánh. Bấm **Gắn ổ đã chọn** rồi **Mở trong Explorer**.
+2. Bấm **Dùng nhánh và sao chép liên kết**. Web chuyển sang nhánh vừa chọn và sao chép liên kết chứa tên repo và nhánh. Nếu trình duyệt yêu cầu sao chép thủ công, liên kết sẽ hiện ngay bên dưới. Để chỉ đổi nhánh trên web, chọn **Dùng nhánh này**.
+3. Trên thiết bị khác, chọn cùng kho và nhánh. Nếu dùng ứng dụng Windows, bạn có thể dán liên kết vừa sao chép. Nếu đang dùng một ổ khác và muốn giữ ổ đó, chọn **Thêm ổ**. Dán liên kết vào **Repo hoặc liên kết nhánh**. Bấm **Kết nối GitHub** để app quét và chọn đúng nhánh. Bấm **Gắn ổ đã chọn** rồi **Mở trong Explorer**.
 
 Khi chỉ nhập tên repo, bạn cũng có thể tự chọn trong danh sách **Nhánh dữ liệu**. Bấm **Quét lại nhánh** để cập nhật danh sách sau khi tạo hoặc đổi tên nhánh trên GitHub. Mỗi thiết bị nhớ lựa chọn riêng. Để tiếp tục thấy cùng thư mục sau khi đổi nhánh, chọn lại trên cả hai.
 
@@ -39,7 +45,7 @@ npx wrangler secret put GITHUB_TOKEN
 npm run cloud:deploy
 ```
 
-5. Mở domain bằng trình duyệt, đăng nhập bằng email được phép. Bảo vệ mặc định phủ toàn hostname bao gồm cả đường dẫn chia sẻ `/s/…`. Nếu bạn chủ động cho phép người bên ngoài xem link đã chia sẻ, hãy áp dụng ngoại lệ Access riêng chỉ cho `/s/*`. Worker chỉ phục vụ tệp đang có mã chia sẻ hợp lệ. Có thể thu hồi mã trong dashboard. Dashboard và API quản lý luôn cần Access. Trong menu **Chọn nhánh dữ liệu**, chọn đúng nhánh mà app Windows đang dùng. Lựa chọn web được lưu trong cookie bảo mật 30 ngày của trình duyệt. App Windows lưu lựa chọn riêng theo tài khoản Windows, nên hai bên có thể dùng cùng nhánh hoặc chạy trên hai nhánh độc lập.
+5. Mở domain bằng trình duyệt, đăng nhập bằng email được phép. Bảo vệ mặc định phủ toàn hostname bao gồm cả đường dẫn chia sẻ `/s/…`. Nếu bạn chủ động cho phép người bên ngoài xem link đã chia sẻ, hãy áp dụng ngoại lệ Access riêng chỉ cho `/s/*`. Worker chỉ phục vụ tệp đang có mã chia sẻ hợp lệ. Có thể thu hồi mã trong dashboard. Dashboard và API quản lý luôn cần Access. Trong menu **Chọn nhánh dữ liệu**, chọn cùng kho và nhánh để mở các tệp đang dùng trên thiết bị khác. Trình duyệt ghi nhớ nhánh đã chọn trong cookie bảo mật 30 ngày.
 
 Giới hạn ứng dụng là **100.000.000 byte/tệp**. Web tách tệp lớn thành các phần tối đa **4.000.000 byte**. Đủ phần mới công bố tệp. Web và máy tính đọc cùng định dạng `cloudnest/db.json` và `cloudnest/files/`. Web cũng đọc và ghi trực tiếp nhánh NAS cũ có `pc-nas.json` để chọn cùng nhánh với app đang dùng định dạng cũ. Các quota của tài khoản GitHub và Cloudflare vẫn áp dụng.
 
@@ -88,3 +94,7 @@ Từ thư mục gốc chạy `npm ci`, `npm test`, `npm run cloud:build`. Lệnh
 ```
 
 Các bài thử dùng repo GitHub mô phỏng và kho tạm. Chúng kiểm tra đọc theo nhu cầu, khôi phục hàng chờ, đọc/ghi chéo giữa hai client, đổi tên, thùng rác, xung đột, Access JWT và toàn vẹn tệp 100 MB. Kiểm thử qua tài khoản GitHub, domain Access và driver Mac/Linux thực hiện trên môi trường đích.
+
+## Gắn nhiều ổ NAS trên Windows
+
+Mở ứng dụng và chọn **Thêm ổ**. Nhập repo, chọn **Kết nối GitHub**, chọn nhánh dữ liệu và một ký tự ổ còn trống, rồi bấm **Gắn ổ đã chọn**. Lặp lại để gắn repo khác hoặc nhánh khác của cùng repo. Dùng danh sách **Ổ NAS** để xem trạng thái, mở trong Explorer hoặc tắt riêng từng ổ. Mỗi ổ có tùy chọn **Bật ổ khi đăng nhập Windows** riêng. Ổ đã cấu hình trước khi nâng cấp vẫn là mục đầu tiên và tiếp tục dùng hàng chờ hiện có.

@@ -89,10 +89,19 @@ func attach(root string, c config, letter string) (*drive, error) {
 }
 
 func connectRepo(root string, checkLetter func(string) error) error {
+	return connectRepoWithSave(root, checkLetter, func(c config) error { return putJSON(filepath.Join(root, "repo.json"), c) })
+}
+func connectRepoWithSave(root string, checkLetter func(string) error, save func(config) error) error {
 	c, e := readConfig(root)
 	if e != nil {
 		return e
 	}
+	if e = checkSynced(root, c); e != nil {
+		return e
+	}
+	return promptConnection(c, checkLetter, save)
+}
+func checkSynced(root string, c config) error {
 	profile := "demo"
 	if c.Repo != "" {
 		profile = profileName(c)
@@ -104,11 +113,14 @@ func connectRepo(root string, checkLetter func(string) error) error {
 			return e
 		}
 		if j.Dirty {
-			return errors.New("Còn tệp chờ gửi. Bật lại ổ và kiểm tra trạng thái trước khi đổi repo.")
+			return errors.New("Còn thay đổi chờ gửi. Hãy bật ổ và chờ đồng bộ xong rồi thử lại.")
 		}
 	} else if !os.IsNotExist(e) {
 		return e
 	}
+	return nil
+}
+func promptConnection(c config, checkLetter func(string) error, save func(config) error) error {
 	fmt.Print("URL repo private hoặc owner/repo: ")
 	rd := bufio.NewReader(os.Stdin)
 	line, _ := rd.ReadString('\n')
@@ -139,7 +151,7 @@ func connectRepo(root string, checkLetter func(string) error) error {
 		}
 		if c.Repo != "" && strings.EqualFold(c.Repo, repo) && c.Branch == ref {
 			c.Letter = drv
-			return putJSON(filepath.Join(root, "repo.json"), c)
+			return save(c)
 		}
 	}
 	g, e := login(repo, true)
@@ -164,7 +176,7 @@ func connectRepo(root string, checkLetter func(string) error) error {
 			return e
 		}
 	}
-	return putJSON(filepath.Join(root, "repo.json"), config{Legacy: g.legacy, Repo: repo, ID: g.repoID, Branch: ref, Letter: drv})
+	return save(config{Legacy: g.legacy, Repo: repo, ID: g.repoID, Branch: ref, Letter: drv})
 }
 func backupPending(root string) error {
 	c, e := readConfig(root)

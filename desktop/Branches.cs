@@ -53,6 +53,8 @@ partial class CloudNest {
         AddField(layout,"Nhánh dữ liệu",panel,3);
     }
     void SetBranchEnabled(bool enabled){
+        mounts.Enabled=addMount.Enabled=startup.Enabled=enabled;
+        removeMount.Enabled=enabled && (mounts.SelectedItem as MountChoice)!=null && ((MountChoice)mounts.SelectedItem).Config!=null;
         letter.Enabled=enabled;
         repo.Enabled=enabled;
         scan.Enabled=enabled && Normalize(repo.Text)!="";
@@ -120,7 +122,9 @@ partial class CloudNest {
                 branchNote.Text="Không tìm thấy nhánh “"+preferred+"”. Hãy quét lại hoặc chọn nhánh khác.";
             }else if(branch.Items.Count>0)branch.SelectedIndex=desired>=0?desired:defaultIndex;
             else branchNote.Text="Repo chưa có nhánh. Hãy tạo commit đầu tiên trên GitHub rồi quét lại.";
-        }catch(Exception ex){scanned="";branch.Items.Clear();branchNote.Text=ex.Message+"\r\nChọn Kết nối GitHub để thử lại.";}
+        }catch(Exception ex){scanned="";branch.Items.Clear();
+            if(config!=null && String.Equals(config.Repo,owner,StringComparison.OrdinalIgnoreCase)){branch.Items.Add(new BranchItem{Name=config.Branch});branch.SelectedIndex=0;}
+            branchNote.Text=ex.Message+"\r\nChọn Kết nối GitHub để thử lại.";}
         finally{busy=false;SetBranchEnabled(true);controls.Enabled=true;}
     }
     async Task CreateBranch(){

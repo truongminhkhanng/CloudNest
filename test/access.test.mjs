@@ -45,3 +45,9 @@ test('Access session accepts the configured application and rejects expired or f
   assert.equal((await createFolder('?branch=alpha')).status,201);
   assert.deepEqual(commits,['/git/refs/heads/alpha']);
 });
+test('unexpected asset failure retains noindex', async () => {
+  const env = { ASSETS: { fetch() { throw new Error('test failure'); } } };
+  const response = await worker.fetch(new Request('https://drive.test/robots.txt'), env);
+  assert.equal(response.status, 500);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+});

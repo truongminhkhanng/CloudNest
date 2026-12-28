@@ -3,12 +3,15 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/winfsp/cgofuse/fuse"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -37,8 +40,9 @@ func space(p string) (free, total uint64) {
 	}
 	return
 }
-func lock(root string) (func(), error) {
-	p, e := syscall.UTF16PtrFromString(filepath.Join(root, "instance.lock"))
+func lock(root string) (func(), error) { return lockFile(filepath.Join(root, "instance.lock")) }
+func lockFile(name string) (func(), error) {
+	p, e := syscall.UTF16PtrFromString(name)
 	if e != nil {
 		return nil, e
 	}
@@ -50,6 +54,10 @@ func lock(root string) (func(), error) {
 }
 
 func mount(root, letter string) error {
+	return mountDrive(root, letter, false)
+}
+
+func mountDrive(root, letter string, requireConfig bool) error {
 	unlock, e := lock(root)
 	if e != nil {
 		return fmt.Errorf("Ổ đang chạy hoặc chưa thể khóa phiên: %w", e)
@@ -63,6 +71,12 @@ func mount(root, letter string) error {
 		return e
 	}
 	label := "NAS Demo"
+	if requireConfig && c.Repo == "" {
+		return errors.New("Ổ này đã được gỡ. Hãy chọn một ổ đã lưu.")
+	}
+	if requireConfig {
+		letter = c.Letter
+	}
 	if c.Repo != "" {
 		label = "GitHub NAS"
 	}
@@ -142,8 +156,8 @@ func run(root, letter, action string) error {
 	switch action {
 	case "branches", "branches-saved", "branch-kind", "create-branch":
 		return branchCommand(action)
-	case "mount":
-		e := mount(root, letter)
+	case "mount", "mount-saved":
+		e := mountDrive(root, letter, action == "mount-saved")
 		if e != nil {
 			status(root, e.Error())
 		}
@@ -169,7 +183,7 @@ func run(root, letter, action string) error {
 		if e != nil {
 			return e
 		}
-		cmd := exec.Command(exe, "mount")
+		cmd := exec.Command(exe, "mount-saved")
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 		if e = cmd.Start(); e != nil {
 			return e
@@ -218,6 +232,12 @@ func run(root, letter, action string) error {
 			fmt.Println("Tiến trình đang chạy.")
 		}
 		return nil
+	case "forget":
+		var expected config
+		if err := json.NewDecoder(os.Stdin).Decode(&expected); err != nil {
+			return errors.New("Hãy chọn lại ổ cần gỡ.")
+		}
+		return forgetMount(root, expected, clearMountStartup)
 	case "recover", "connect":
 		unlock, e := lock(root)
 		if e != nil {
@@ -227,13 +247,117 @@ func run(root, letter, action string) error {
 		if action == "recover" {
 			return backupPending(root)
 		}
-		return connectRepo(root, requireFreeLetter)
+		base := root
+		if os.Getenv("CLOUDNEST_MOUNT_ID") != "" {
+			base = filepath.Dir(filepath.Dir(root))
+		}
+		return connectRepoWithSave(root, requireFreeLetter, func(c config) error { return saveAssignment(base, root, c) })
 	default:
 		return errors.New("Lệnh không hợp lệ")
 	}
 }
+
+var slotID = regexp.MustCompile("^[a-f0-9]{32}$")
+
+func forgetMount(root string, expected config, clearStartup func() error) error {
+	unlock, err := lock(root)
+	if err != nil {
+		return errors.New("Hãy chọn Tắt ổ, chờ đồng bộ kết thúc rồi gỡ ổ.")
+	}
+	defer unlock()
+	c, err := readConfig(root)
+	if err != nil {
+		return err
+	}
+	if c.Repo == "" || c != expected {
+		return errors.New("Cấu hình ổ đã thay đổi. Hãy mở lại danh sách ổ.")
+	}
+	if err = checkSynced(root, c); err != nil {
+		return err
+	}
+	if err = clearStartup(); err != nil {
+		return errors.New("Chưa tắt được tự khởi động. Hãy kiểm tra quyền Windows rồi gỡ lại.")
+	}
+	return os.Remove(filepath.Join(root, "repo.json"))
+}
+
+func clearMountStartup() error {
+	keyPath, _ := syscall.UTF16PtrFromString(`Software\Microsoft\Windows\CurrentVersion\Run`)
+	var key syscall.Handle
+	err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, keyPath, 0, syscall.KEY_SET_VALUE, &key)
+	if err == syscall.ERROR_FILE_NOT_FOUND {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer syscall.RegCloseKey(key)
+	name := "CloudNest Unified"
+	if id := os.Getenv("CLOUDNEST_MOUNT_ID"); id != "" {
+		name += " " + id
+	}
+	value, _ := syscall.UTF16PtrFromString(name)
+	code, _, _ := syscall.NewLazyDLL("advapi32.dll").NewProc("RegDeleteValueW").Call(uintptr(key), uintptr(unsafe.Pointer(value)))
+	if code != 0 && syscall.Errno(code) != syscall.ERROR_FILE_NOT_FOUND {
+		return syscall.Errno(code)
+	}
+	return nil
+}
+
+func slotRoot(base, id string) (string, error) {
+	if id == "" {
+		return base, nil
+	}
+	if !slotID.MatchString(id) {
+		return "", errors.New("Mã ổ đã lưu không hợp lệ.")
+	}
+	return filepath.Join(base, "mounts", id), nil
+}
+
+// Serialize local assignments, including stopped drives whose letters are reserved for startup.
+func saveAssignment(base, root string, c config) error {
+	release, err := lockFile(filepath.Join(base, "assignments.lock"))
+	if err != nil {
+		return errors.New("Một cửa sổ khác đang lưu ổ. Hãy thử lại.")
+	}
+	defer release()
+	roots := []string{base}
+	dirs, err := os.ReadDir(filepath.Join(base, "mounts"))
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, d := range dirs {
+		if d.IsDir() && slotID.MatchString(d.Name()) {
+			roots = append(roots, filepath.Join(base, "mounts", d.Name()))
+		}
+	}
+	for _, other := range roots {
+		if strings.EqualFold(root, other) {
+			continue
+		}
+		old, err := readConfig(other)
+		if err != nil {
+			return err
+		}
+		if old.Repo == "" {
+			continue
+		}
+		if old.Letter == c.Letter {
+			return fmt.Errorf("Ký tự %s đã dành cho một ổ khác. Hãy chọn ký tự còn trống.", c.Letter)
+		}
+		if old.ID == c.ID && old.Branch == c.Branch {
+			return fmt.Errorf("Nhánh này đã được cấu hình tại ổ %s. Hãy chọn ổ đó hoặc chọn nhánh khác.", old.Letter)
+		}
+	}
+	return putJSON(filepath.Join(root, "repo.json"), c)
+}
 func main() {
 	root := filepath.Join(os.Getenv("LOCALAPPDATA"), "CloudNest Unified")
+	root, err := slotRoot(root, os.Getenv("CLOUDNEST_MOUNT_ID"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	letter := "U:"
 	if c, e := readConfig(root); e == nil && len(c.Letter) == 2 {
 		letter = c.Letter

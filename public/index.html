@@ -5,21 +5,25 @@
   <meta name="robots" content="noindex">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CloudNest Drive</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=cloud-nas">
   <link rel="stylesheet" href="/drive.css">
   <script src="/drive.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#mainContent">Đến nội dung chính</a>
-  <header><div class="brand"><span class="mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6.5 6.5 0 0 1 20.5 11a3.6 3.6 0 0 1-1.5 7Z"/></svg></span>CloudNest <span class="light">Drive</span></div><div class="searchbox"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><label class="sr-only" for="search">Tìm kiếm</label><input id="search" type="search" placeholder="Tìm trong kho"></div></header>
+  <header><button id="navToggle" aria-label="Điều hướng kho tệp" aria-expanded="false" aria-controls="side"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><div class="searchbox"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><label class="sr-only" for="search">Tìm kiếm</label><input id="search" type="search" placeholder="Tìm trong kho"><kbd aria-hidden="true">/</kbd></div><details id="activity"><summary><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg><span>Hoạt động</span><b id="activityCount">0</b></summary><section aria-label="Hoạt động tải lên"><h2>Hoạt động tải lên</h2><ul id="activityList"><li>Chưa có lượt tải lên trong tab này.</li></ul></section></details><button id="driveSwitch" class="workspace-avatar" aria-haspopup="dialog" aria-label="Danh sách ổ" title="Danh sách ổ"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 14l3-8h10l3 8v4H4zM4 14h16"/><circle cx="16.5" cy="16" r=".6"/></svg></button></header>
   <div class="layout">
-    <aside aria-label="Điều hướng"><details id="createMenu"><summary><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Mới</summary><div class="create-options"><button id="newFolder" class="secondary">Tạo thư mục</button><button id="upload" class="primary">Tải tệp lên</button></div></details><button id="home" class="nav active"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 3-9h12l3 9v5H3zM3 14h18m-5 2.5h2"/></svg>Kho của tôi</button><button id="shared" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg>Tệp đang chia sẻ</button><button id="trash" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Thùng rác</button><button id="branchSettings" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12a6 6 0 0 0 6 6h6M6 9h8a4 4 0 0 1 4 4v8M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>Chọn nhánh dữ liệu</button><div id="branchCurrent" class="branch-current" aria-live="polite"></div><div class="usage"><span>Dung lượng đã dùng</span><strong id="used">…</strong></div></aside>
+    <aside id="side" aria-label="Điều hướng"><div class="brand"><img class="nep-mark" src="/favicon.svg?v=cloud-nas" alt="" width="38" height="38"><div>CloudNest <span class="light">Drive</span></div></div><details id="createMenu"><summary><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Tạo mới</summary><div class="create-options"><button id="newFolder" class="secondary">Tạo thư mục</button><button id="upload" class="primary">Tải tệp lên</button></div></details><button id="overview" class="nav"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8 M5 10v10h5v-6h4v6h5V10"/></svg>Tổng quan</button><button id="home" class="nav active"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 14 3-9h12l3 9v5H3zM3 14h18m-5 2.5h2"/></svg>Kho của tôi</button><button id="recent" class="nav"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 6v6l4 2"/></svg>Gần đây</button><button id="stars" class="nav"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/></svg>Đã gắn sao</button><button id="shared" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4m-7 6 7 4"/></svg>Tệp đang chia sẻ</button><button id="trash" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Thùng rác</button><button id="branchSettings" class="nav"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12a6 6 0 0 0 6 6h6M6 9h8a4 4 0 0 1 4 4v8M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>Chọn nhánh dữ liệu</button><div id="branchCurrent" class="branch-current" aria-live="polite"></div><section class="mounted-drives" aria-labelledby="mountedTitle">
+      <div class="mounted-heading"><h2 id="mountedTitle">Ổ lưu trữ</h2><button id="addMount" class="plain" type="button" aria-haspopup="dialog">+ Thêm ổ</button></div>
+      <nav id="mountedList" aria-label="Các ổ đã gắn"></nav>
+    </section><div class="usage"><span>Dung lượng đã dùng</span><strong id="used">…</strong></div></aside>
     <main id="mainContent" tabindex="-1">
       <nav id="crumbs" aria-label="Đường dẫn thư mục"></nav>
-      <div class="toolbar"><div><h1 id="title" tabindex="-1">Kho của tôi</h1><div id="count" class="sub"></div></div><div class="actions"><button id="editFolder" class="secondary" hidden>Chỉnh sửa thư mục</button><button id="deleteFolder" class="danger" hidden>Xóa thư mục</button></div></div>
+      <div class="toolbar"><div><h1 id="title" tabindex="-1">Kho của tôi</h1><div id="count" class="sub"></div></div><div class="actions"><button id="toolbarUpload" class="primary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Tải tệp lên</button><button id="editFolder" class="secondary" hidden>Chỉnh sửa thư mục</button><button id="deleteFolder" class="danger" hidden>Xóa thư mục</button></div></div>
       <div id="notice" role="status" aria-live="polite"></div>
       <button id="retryLoad" class="secondary" hidden>Thử mở lại kho</button>
-      <div class="sort"><label for="fileType">Loại mục</label><select id="fileType"><option value="">Tất cả</option><option value="folder">Thư mục</option><option value="image">Hình ảnh</option><option value="pdf">PDF</option><option value="office">Văn bản và bảng tính</option><option value="media">Âm thanh và video</option><option value="other">Tệp khác</option></select><label for="sort">Sắp xếp</label><select id="sort"><option value="">Thứ tự ban đầu</option><option value="asc">Tên A → Z</option><option value="desc">Tên Z → A</option></select><div class="view-switch" role="group" aria-label="Cách hiển thị">
+      <section id="quickSection" hidden><h2>Truy cập nhanh</h2><div id="quickFiles"></div></section>
+      <div class="sort"><label for="fileType">Loại mục</label><select id="fileType"><option value="">Tất cả</option><option value="folder">Thư mục</option><option value="image">Hình ảnh</option><option value="pdf">PDF</option><option value="office">Văn bản và bảng tính</option><option value="media">Âm thanh và video</option><option value="other">Tệp khác</option></select><label for="sort">Sắp xếp</label><select id="sort"><option value="">Thứ tự ban đầu</option><option value="newest">Mới nhất</option><option value="largest">Dung lượng lớn nhất</option><option value="asc">Tên A → Z</option><option value="desc">Tên Z → A</option></select><div class="view-switch" role="group" aria-label="Cách hiển thị">
           <button id="listView" aria-pressed="true" title="Danh sách" aria-label="Danh sách"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1m-1 6h1m-1 6h1"/></svg></button><button id="gridView" aria-pressed="false" title="Lưới" aria-label="Lưới"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
         </div></div>
       <div class="selection-tools" id="selectionTools" hidden>
@@ -29,10 +33,10 @@
         <button id="batchMove" class="secondary" hidden>Di chuyển</button>
         <button id="batchTrash" class="danger" hidden>Chuyển vào thùng rác</button>
       </div>
-      <section id="folderSection" hidden><h2>Thư mục</h2><div id="folders"></div></section>
+      <section id="folderSection" hidden><div class="section-bar"><h2>Thư mục</h2><button class="plain" id="allFolders">Xem tất cả <span aria-hidden="true">→</span></button></div><div id="folders"></div></section>
       <section id="fileSection">
-        <div class="section-bar"><h2>Tệp</h2></div>
-        <div class="table"><div class="row heading"><span>Tên tệp</span><span>Kích thước</span><span>Thao tác</span></div><div id="files"></div></div>
+        <div class="section-bar"><h2>Tệp</h2><div id="overviewLayout"></div></div>
+        <div class="table"><div class="row heading"><span>Tên</span><span class="location-cell">Vị trí</span><span class="date-cell">Ngày thêm</span><span class="file-size">Kích thước</span><span class="sr-only">Gắn sao</span><span class="sr-only">Thao tác</span></div><div id="files"></div></div>
       </section>
       <section id="trashSection" hidden>
         <div class="section-bar"><h2>Mục đã xóa</h2><button id="emptyTrash" type="button" class="danger" disabled>Dọn thùng rác</button></div>
@@ -70,16 +74,37 @@
     <h2 id="revokeTitle">Thu hồi liên kết?</h2><p id="revokeHelp"></p>
     <div class="actions"><button class="secondary" id="keepShare" autofocus>Giữ liên kết</button><button class="danger" id="confirmRevoke">Thu hồi liên kết</button></div>
   </dialog>
+  <dialog id="removeMountDialog" aria-labelledby="removeMountTitle" aria-describedby="removeMountHelp">
+    <h2 id="removeMountTitle">Gỡ ổ NAS?</h2>
+    <p id="removeMountHelp"></p><p id="removeMountError" class="formError" role="alert"></p>
+    <div class="actions"><button id="keepMount" class="secondary" autofocus>Giữ ổ</button><button id="confirmRemoveMount" class="danger">Gỡ ổ</button></div>
+  </dialog>
+  <dialog id="driveDialog" aria-labelledby="driveTitle">
+    <h2 id="driveTitle">Ổ lưu trữ</h2>
+    <div id="driveChoices" aria-label="Các ổ đã gắn"></div>
+    <details id="driveAdd"><summary>Thêm ổ NAS</summary>
+      <form id="driveConnect">
+        <label for="driveRepo">Kho GitHub</label>
+        <input id="driveRepo" list="driveSuggestions" placeholder="Chủ sở hữu/tên kho hoặc liên kết GitHub" autocomplete="off" required>
+        <datalist id="driveSuggestions"></datalist>
+        <label for="driveBranch" hidden>Nhánh dữ liệu</label><select id="driveBranch" hidden></select>
+        <button class="primary" id="driveSubmit">Tìm nhánh</button>
+      </form>
+    </details>
+    <p id="driveStatus" role="status"></p>
+    <div class="actions"><button id="driveClose" class="secondary">Đóng</button></div>
+  </dialog>
   <dialog id="branchDialog" aria-labelledby="branchTitle" aria-describedby="branchHelp"><form id="branchForm">
-    <h2 id="branchTitle">Chọn nhánh dữ liệu</h2><p id="branchHelp">Web và app Windows có thể dùng chung nội dung khi cùng chọn một nhánh GitHub.</p>
+    <h2 id="branchTitle">Chọn nhánh dữ liệu</h2><p id="branchHelp">Để thấy cùng các tệp trên thiết bị khác, hãy chọn cùng kho và nhánh GitHub.</p>
     <label for="branchSearch">Lọc nhanh nhánh</label><input id="branchSearch" type="search" placeholder="Nhập tên nhánh"><label for="branchSelect">Nhánh GitHub</label><select id="branchSelect" required></select><p id="branchKind" class="sub" role="status"></p><p id="branchError" class="formError" role="alert"></p>
-    <button id="copyConnection" type="button" class="secondary" disabled>Dùng chung với Windows</button>
+    <button id="copyConnection" type="button" class="secondary" disabled>Dùng nhánh và sao chép liên kết</button>
     <p id="connectionStatus" class="sub" role="status"></p>
-    <input id="connectionLink" aria-label="Liên kết kết nối cho Windows" readonly hidden>
+    <input id="connectionLink" aria-label="Liên kết đến nhánh GitHub" readonly hidden>
     <div class="actions"><button id="refreshBranches" type="button" class="secondary">Quét nhánh</button><button id="cancelBranch" type="button" class="secondary">Đóng</button><button id="saveBranch" class="primary">Dùng nhánh này</button></div>
   </form></dialog>
   <div id="contextMenu" class="context-menu" role="menu" hidden>
     <button id="contextOpen" role="menuitem">Mở</button>
+    <button id="contextStar" role="menuitem">Gắn sao</button>
     <button id="contextRename" role="menuitem">Đổi tên</button>
     <button id="contextMove" role="menuitem">Di chuyển</button>
     <button id="contextShare" role="menuitem">Chia sẻ</button>

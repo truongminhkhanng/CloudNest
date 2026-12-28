@@ -20,7 +20,64 @@ let branchInfo;
 const branchKinds = new Map();
 let previewVersion = 0;
 let scanVersion = 0;
-let currentBranch;
+const entryParams = new URLSearchParams(location.search);
+let currentBranch = entryParams.get('branch');
+let currentRepo = entryParams.get('repo');
+let loadedPersonalKey;
+const collectionNames = { overview: 'Tổng quan', recent: 'Gần đây', stars: 'Đã gắn sao' };
+let personal = { stars: [], recent: [] };
+function connection(state) {
+  currentRepo = state.repo;
+  currentBranch = state.branch;
+  el('branchCurrent').textContent = currentBranch ? [currentRepo, currentBranch].filter(Boolean).join(' / ') : 'Kho trên máy';
+  renderMountedDrives();
+  el('driveSwitch').title = 'Danh sách ổ · ' + (currentRepo || 'Kho trên máy');
+  if (loadedPersonalKey !== personalKey()) {
+    loadedPersonalKey = personalKey();
+    personal = { stars: [], recent: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(personalKey()) || '{}');
+      for (const key of ['stars', 'recent']) if (Array.isArray(saved[key])) personal[key] = saved[key].filter(id => typeof id === 'string');
+    } catch {}
+  }
+}
+function personalKey() {
+  return 'cloudnest.personal.' + JSON.stringify([currentRepo || '', currentBranch || '']);
+}
+function savePersonal() {
+  try { localStorage.setItem(personalKey(), JSON.stringify(personal)); } catch {}
+}
+function toggleStar(id) {
+  personal.stars = personal.stars.includes(id) ? personal.stars.filter(value => value !== id) : [...personal.stars, id];
+  savePersonal();
+  render();
+  (document.querySelector('[data-item-id="' + CSS.escape(id) + '"] .item-name') || el('title')).focus();
+}
+function showShortcuts(files) {
+  const container = el('quickFiles');
+  container.replaceChildren(...files.slice(0, 3).map(file => {
+    const shortcut = button('', 'shortcut', () => openItem(file, 'files'));
+    const extension = /\.([a-z0-9]{1,8})$/i.exec(file.name)?.[1]?.toUpperCase() || 'TỆP';
+    const cover = node('span', '', 'cover');
+    cover.dataset.type = fileType(file);
+    cover.append(node('span', extension, 'cover-format'), node('span', file.name.replace(/\.[^.]+$/, ''), 'cover-title'));
+    if (imageFile(file) && file.size <= 1_000_000) {
+      const thumbnail = new Image();
+      thumbnail.alt = '';
+      thumbnail.loading = 'lazy';
+      thumbnail.decoding = 'async';
+      thumbnail.onerror = () => thumbnail.remove();
+      thumbnail.src = fileUrl(file);
+      cover.append(thumbnail);
+    }
+    const parent = db.folders.find(folder => folder.id === file.parentId);
+    const caption = node('span', '', 'tile-caption');
+    caption.append(node('strong', file.name), node('small', extension + ' · ' + (parent?.name || 'Kho của tôi')));
+    shortcut.append(cover, caption);
+    return shortcut;
+  }));
+}
+if (!location.hash && !location.href.endsWith('#')) history.replaceState(null, '', '#overview');
 const viewPreference = 'cloudnest.fileLayout';
 let grid = false;
 try { grid = localStorage.getItem(viewPreference) === 'grid'; } catch {}
@@ -39,13 +96,15 @@ function button(label, cls, click) {
   element.onclick = click;
   return element;
 }
-function onBranch(path, branch) {
-  if (!branch) return path;
-  return path + (path.includes('?') ? '&' : '?') + 'branch=' + encodeURIComponent(branch);
+function onBranch(path, branch, repo = currentRepo) {
+  const url = new URL(path, location.origin);
+  if (repo) url.searchParams.set('repo', repo);
+  if (branch) url.searchParams.set('branch', branch);
+  return url.pathname + url.search;
 }
-async function api(path, options, branch = currentBranch) {
+async function api(path, options, branch = currentBranch, repo = currentRepo) {
   let response;
-  try { response = await fetch(path.startsWith('/api/branch') ? path : onBranch(path, branch), options); }
+  try { response = await fetch(onBranch(path, path.startsWith('/api/branch') ? null : branch, repo), options); }
   catch { throw new Error('Mất kết nối với kho. Hãy kiểm tra kết nối rồi thử lại.'); }
   if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Phiên đăng nhập đã hết hoặc kết nối bị gián đoạn. Hãy tải lại trang.');
   const value = await response.json();
@@ -57,17 +116,22 @@ async function api(path, options, branch = currentBranch) {
   return value;
 }
 async function refresh() {
-  db = await api('/api/state');
+  const state = await api('/api/state');
+  if ((currentRepo && currentRepo.toLowerCase() !== state.repo?.toLowerCase()) ||
+      (currentBranch && currentBranch !== state.branch)) {
+    ready = false;
+    throw new Error('Kho hoặc nhánh đang mở đã thay đổi. Hãy chọn lại kho.');
+  }
+  db = state;
   maxFileSize = db.maxFileSize;
   uploadPartSize = db.uploadPartSize;
-  currentBranch = db.branch;
-  el('branchCurrent').textContent = currentBranch ? 'Nhánh đang dùng · ' + currentBranch : '';
+  connection(db);
   el('branchSettings').hidden = !currentBranch;
   ready = true;
   render();
 }
 function branchKindLabel(kind) {
-  return kind === 'legacy' ? 'Nhánh NAS cũ · dùng chung được với app Windows.' : kind === 'cloudnest' ? 'Nhánh CloudNest · dùng chung được với app Windows mới.' : 'Nhánh chưa có dữ liệu · sẽ bắt đầu trống.';
+  return kind === 'legacy' ? 'Nhánh này dùng định dạng NAS cũ.' : kind === 'cloudnest' ? 'Nhánh này đã có danh mục CloudNest.' : 'Nhánh này chưa có danh mục. Kho tệp sẽ bắt đầu trống.';
 }
 async function previewBranch() {
   const name = el('branchSelect').value;
@@ -134,10 +198,11 @@ async function loadBranches() {
 function view() {
   const id = location.hash.slice(1);
   const parent = db.folders.find(f => f.id === id) || null;
-  const missing = Boolean(ready && id && !parent && id !== 'shared' && id !== 'trash');
-  return { shared: id === 'shared', trash: id === 'trash', parent, missing };
+  const missing = Boolean(ready && id && !parent && !Object.hasOwn(collectionNames, id) && id !== 'shared' && id !== 'trash');
+  return { collection: Object.hasOwn(collectionNames, id) ? id : null, shared: id === 'shared', trash: id === 'trash', parent, missing };
 }
 function navigate(id) {
+  el('navToggle').setAttribute('aria-expanded', 'false');
   el('search').value = '';
   el('fileType').value = '';
   clearSelection();
@@ -221,9 +286,19 @@ function downloadFile(file) {
   link.download = file.name;
   link.click();
 }
+function previewType(file) {
+  if (imageFile(file)) return 'image';
+  if (fileType(file) === 'pdf') return 'pdf';
+  if (/\.(mp4|webm|mov|m4v)$/i.test(file.name)) return 'video';
+  if (/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name)) return 'audio';
+  if (/\.(txt|md|csv|log|json)$/i.test(file.name)) return 'text';
+  return '';
+}
 function openItem(item, kind) {
+  personal.recent = [item.id, ...personal.recent.filter(id => id !== item.id)].slice(0, 120);
+  savePersonal();
   if (kind === 'folders') navigate(item.id);
-  else if (imageFile(item) || fileType(item) === 'pdf') openPreview(item, fileUrl(item));
+  else if (previewType(item)) openPreview(item, fileUrl(item));
   else downloadFile(item);
 }
 function openItemMenu(item, kind, trigger, position) {
@@ -237,8 +312,9 @@ function openItemMenu(item, kind, trigger, position) {
   const folder = kind === 'folders';
   const menu = el('contextMenu');
   const actions = [
-    ['contextOpen', folder ? 'Mở' : imageFile(item) ? 'Xem ảnh' : 'Xem PDF', folder || imageFile(item) || fileType(item) === 'pdf', () => openItem(item, kind)],
+    ['contextOpen', folder ? 'Mở' : imageFile(item) ? 'Xem ảnh' : fileType(item) === 'pdf' ? 'Xem PDF' : 'Xem trước', folder || Boolean(previewType(item)), () => openItem(item, kind)],
     ['contextDownload', 'Tải xuống', !folder, () => downloadFile(item)],
+    ['contextStar', personal.stars.includes(item.id) ? 'Bỏ gắn sao' : 'Gắn sao', true, () => toggleStar(item.id)],
     ['contextRename', 'Đổi tên', true, () => openEdit(item, kind)],
     ['contextMove', 'Di chuyển', true, () => { openEdit(item, kind); el('destination').focus(); }],
     ['contextShare', item.share ? 'Quản lý liên kết' : 'Chia sẻ', !folder, () => openShare(item)],
@@ -283,6 +359,7 @@ function itemControls(card, item, kind) {
   more.title = 'Tùy chọn';
   card.onclick = event => {
     if (!more.contains(event.target)) {
+      if (!multiMode && event.pointerType === 'touch') { openItem(item, kind); return; }
       name.focus({ preventScroll: true });
       selectItem(item.id, event);
     }
@@ -355,6 +432,7 @@ function selectLayout(useGrid) {
   try { localStorage.setItem(viewPreference, grid ? 'grid' : 'list'); } catch {}
   render();
 }
+el('allFolders').onclick = () => navigate(null);
 el('listView').onclick = () => selectLayout(false);
 el('gridView').onclick = () => selectLayout(true);
 el('closePreview').onclick = () => el('previewDialog').close();
@@ -362,6 +440,8 @@ let previewRequest;
 let previewObjectUrl;
 el('previewDialog').onclose = () => {
   previewRequest?.abort();
+  const media = el('previewStage').querySelector('audio, video');
+  if (media) { media.pause(); media.removeAttribute('src'); media.load(); }
   el('previewStage').replaceChildren();
   if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
   previewObjectUrl = null;
@@ -372,7 +452,49 @@ async function openPreview(file, url) {
   el('previewDownload').href = url;
   el('previewDownload').download = file.name;
   el('previewDownload').textContent = isPdf ? 'Tải PDF xuống' : 'Tải ảnh xuống';
+  const kind = previewType(file);
   el('previewDialog').showModal();
+  if (kind === 'video' || kind === 'audio') {
+    const media = document.createElement(kind);
+    media.controls = true;
+    media.preload = 'metadata';
+    media.onerror = () => {
+      if (media.isConnected) el('previewStatus').textContent = 'Trình duyệt chưa phát được tệp này. Bạn có thể tải xuống để mở.';
+    };
+    el('previewStatus').textContent = '';
+    el('previewDownload').textContent = 'Tải tệp xuống';
+    el('previewStage').replaceChildren(media);
+    media.src = url;
+    return;
+  }
+  if (kind === 'text') {
+    const controller = new AbortController();
+    previewRequest = controller;
+    const limit = 65536;
+    el('previewDownload').textContent = 'Tải tệp xuống';
+    el('previewStatus').textContent = 'Đang mở văn bản…';
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error();
+      const reader = response.body.getReader();
+      const bytes = new Uint8Array(limit);
+      let count = 0;
+      while (count < limit) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const piece = value.subarray(0, limit - count);
+        bytes.set(piece, count);
+        count += piece.length;
+      }
+      await reader.cancel();
+      if (controller.signal.aborted) return;
+      el('previewStage').replaceChildren(node('pre', new TextDecoder().decode(bytes.subarray(0, count))));
+      el('previewStatus').textContent = file.size > limit ? 'Đang hiển thị 64 KiB đầu tiên.' : '';
+    } catch {
+      if (!controller.signal.aborted) el('previewStatus').textContent = 'Chưa mở được văn bản. Hãy tải tệp xuống để xem.';
+    }
+    return;
+  }
   if (isPdf) {
     const controller = new AbortController();
     previewRequest = controller;
@@ -412,7 +534,8 @@ async function openPreview(file, url) {
   status.textContent = 'Đang tải ảnh…';
   img.src = url;
 }
-function fileRow(file) {
+const fileDate = new Intl.DateTimeFormat('vi-VN');
+function fileRow(file, locations) {
   const row = node('div', '', 'row');
   row.dataset.fileId = file.id;
   const {name, more} = itemControls(row, file, 'files');
@@ -433,39 +556,88 @@ function fileRow(file) {
     }
     row.append(preview);
   }
-  row.append(name, node('span', formatBytes(file.size), 'file-size'), more);
+  const tag = file.name.split('.').length > 1 ? file.name.split('.').pop().slice(0, 5).toUpperCase() : 'TỆP';
+  name.dataset.format = tag;
+  row.dataset.type = fileType(file);
+  row.append(name);
+  if (!grid) {
+    const added = Date.parse(file.createdAt);
+    row.append(node('span', locations.get(file.parentId) || 'Kho của tôi', 'location-cell'),
+      node('span', Number.isFinite(added) ? fileDate.format(added) : '—', 'date-cell'));
+  }
+  row.append(node('span', formatBytes(file.size), 'file-size'));
+  if (!grid) {
+    const starred = personal.stars.includes(file.id);
+    const star = button(starred ? '★' : '☆', 'row-star', event => {
+      event.stopPropagation();
+      toggleStar(file.id);
+    });
+    star.setAttribute('aria-label', (starred ? 'Bỏ dấu sao cho ' : 'Gắn sao cho ') + file.name);
+    star.setAttribute('aria-pressed', String(starred));
+    star.ondblclick = event => event.stopPropagation();
+    row.append(star);
+  }
+  row.append(more);
   return row;
 }
 function render() {
   closeItemMenu();
-  const { shared, trash, parent, missing } = view();
+  const { shared, trash, parent, missing, collection } = view();
+  const personalView = collection === 'stars' || collection === 'recent';
+  const memberIds = new Set(personal[collection] || []);
   const parentId = parent?.id || null;
   const term = el('search').value.trim().toLocaleLowerCase('vi');
   const matches = item => item.name.toLocaleLowerCase('vi').includes(term);
   const type = el('fileType').value;
   const searching = Boolean(term || type);
-  const folders = missing || shared || trash || (type && type !== 'folder') ? [] : db.folders.filter(f => (searching || f.parentId === parentId) && matches(f));
-  const files = missing ? [] : db.files.filter(f => (shared ? f.share : searching || f.parentId === parentId) && matches(f) && (!type || fileType(f) === type));
+  const folders = missing || shared || trash || (type && type !== 'folder') ? [] : db.folders.filter(f => (personalView ? memberIds.has(f.id) : searching || f.parentId === parentId) && matches(f));
+  const files = missing ? [] : db.files.filter(f => (shared ? f.share : personalView ? memberIds.has(f.id) : collection === 'overview' || searching || f.parentId === parentId) && matches(f) && (!type || fileType(f) === type));
   const discarded = (db.trash || []).filter(item => matches(item) &&
     (!type || (item.kind === 'folders' ? 'folder' : fileType(item)) === type));
-  const order = el('sort').value;
-  if (order) {
+  const order = collection === 'overview' && !searching ? 'newest' : el('sort').value;
+  const timestamp = item => Date.parse(item.createdAt || item.deletedAt || '') || 0;
+  if (!order && collection === 'recent') {
+    const rank = new Map(personal.recent.map((id, index) => [id, index]));
+    for (const items of [folders, files]) items.sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  } else if ((!order && collection === 'overview') || order === 'newest' || order === 'largest') {
+    for (const items of [folders, files, discarded]) items.sort(order === 'largest'
+      ? (a, b) => (b.size || 0) - (a.size || 0) : (a, b) => timestamp(b) - timestamp(a));
+  } else if (order) {
     const collator = new Intl.Collator('vi', { numeric: true });
     for (const items of [folders, files, discarded]) {
       items.sort((a, b) => collator.compare(a.name, b.name) * (order === 'asc' ? 1 : -1));
     }
   }
   const searchingDrive = Boolean(searching && !shared && !trash && !missing);
-  const title = missing ? 'Thư mục không còn khả dụng' : trash ? 'Thùng rác' : shared ? 'Tệp đang chia sẻ' : (parent?.name || 'Kho của tôi');
+  const overview = collection === 'overview' && !searching;
+  el('mainContent').classList.toggle('overview-page', overview);
+  const layoutHost = overview ? el('overviewLayout') : document.querySelector('.sort');
+  const switcher = document.querySelector('.view-switch');
+  if (switcher.parentElement !== layoutHost) layoutHost.append(switcher);
+  const selectionTools = el('selectionTools');
+  if (overview && selectionTools.parentElement !== layoutHost) layoutHost.prepend(selectionTools);
+  if (!overview && selectionTools.parentElement !== el('mainContent')) document.querySelector('.sort').after(selectionTools);
+  document.querySelector('.sort').hidden = overview;
+  el('allFolders').hidden = !overview;
+  const quick = overview && ready;
+  el('quickSection').hidden = !quick;
+  if (quick) {
+    const byId = new Map(files.map(file => [file.id, file]));
+    const ids = new Set([...personal.recent, ...files.map(file => file.id)]);
+    if (files.length) showShortcuts([...ids].map(id => byId.get(id)).filter(Boolean));
+    else el('quickFiles').replaceChildren(node('p', 'Tải tệp đầu tiên lên để truy cập nhanh tại đây.', 'section-empty'));
+  }
+  el('fileSection').querySelector('h2').textContent = collection === 'overview' && !searching ? 'Tệp mới thêm' : 'Tệp';
+  const title = missing ? 'Thư mục không còn khả dụng' : trash ? 'Thùng rác' : shared ? 'Tệp đang chia sẻ' : (collectionNames[collection] || parent?.name || 'Kho của tôi');
   el('search').placeholder = trash ? 'Tìm trong thùng rác' : shared ? 'Tìm trong tệp đang chia sẻ' : 'Tìm trong kho';
   el('search').setAttribute('aria-label', el('search').placeholder);
   el('title').textContent = searchingDrive ? 'Kết quả tìm kiếm' : title;
   el('count').textContent = ready ? folders.length + ' thư mục · ' + files.length + ' tệp' : 'Đang mở kho lưu trữ…';
   if (missing) el('count').textContent = 'Chọn Kho của tôi để tiếp tục.';
   if (ready && trash) el('count').textContent = discarded.length + ' mục';
-  el('used').textContent = ready ? formatBytes([...db.files, ...(db.trash || [])].reduce((n, f) => n + f.size, 0)) : '…';
-  for (const id of ['home', 'trash', 'shared']) {
-    const active = id === (trash ? 'trash' : shared ? 'shared' : 'home');
+  el('used').textContent = ready ? formatBytes([...db.files, ...(db.trash || [])].reduce((n, f) => n + (Number(f.size) || 0), 0)) : '…';
+  for (const id of ['home', 'trash', 'shared', ...Object.keys(collectionNames)]) {
+    const active = id === (trash ? 'trash' : shared ? 'shared' : collection || 'home');
     el(id).classList.toggle('active', active);
     if (active) el(id).setAttribute('aria-current', 'page');
     else el(id).removeAttribute('aria-current');
@@ -478,13 +650,16 @@ function render() {
     el(id).hidden = shared || trash;
     el(id).disabled = uploading || !ready || missing;
   }
-  el('createMenu').hidden = missing || shared || trash || searchingDrive;
+  el('createMenu').hidden = missing || shared || trash || searchingDrive || personalView;
+  el('toolbarUpload').hidden = el('createMenu').hidden;
+  el('toolbarUpload').disabled = !ready || uploading;
   el('createMenu').open = false;
   el('mainContent').classList.toggle('list-layout', !grid);
   document.querySelector('.view-switch').hidden = trash;
   const crumbs = el('crumbs');
-  crumbs.hidden = !parent && !shared && !trash && !missing;
-  crumbs.replaceChildren(button('Kho của tôi', 'plain', () => navigate(null)));
+  crumbs.hidden = false;
+  crumbs.replaceChildren(button(currentRepo || 'Kho cá nhân', 'plain', () => navigate('overview')), ' › ');
+  if (parent) crumbs.append(button('Kho của tôi', 'plain', () => navigate(null)));
   let current = parent;
   const chain = [];
   const visited = new Set();
@@ -494,7 +669,7 @@ function render() {
     current = db.folders.find(f => f.id === current.parentId);
   }
   for (const item of chain) crumbs.append(' / ', button(item.name, 'plain', () => navigate(item.id)));
-  if (shared || trash) crumbs.append(' / ', title);
+  if (!parent) crumbs.append(searchingDrive ? 'Kết quả tìm kiếm' : title);
   el('trashSection').hidden = !trash;
   syncEmptyTrash();
   el('fileSection').hidden = missing || trash || type === 'folder';
@@ -535,23 +710,42 @@ function render() {
     if (ready && !rows.length) rows.push(node('p', db.trash.length ? 'Không tìm thấy mục đã xóa. Hãy đổi tên tìm kiếm hoặc loại mục.' : 'Thùng rác trống. Tệp và thư mục đã xóa sẽ xuất hiện ở đây để bạn có thể khôi phục.', 'empty'));
     el('trashRows').replaceChildren(...rows);
   }
-  visibleIds = trash ? [] : [...folders, ...files].map(item => item.id);
+  const shownFolders = overview ? folders.slice(0, 4) : folders;
+  const shownFiles = overview ? files.slice(0, 10) : files;
+  visibleIds = trash ? [] : [...shownFolders, ...shownFiles].map(item => item.id);
   const visible = new Set(visibleIds);
   for (const id of selection) if (!visible.has(id)) selection.delete(id);
-  el('folders').replaceChildren(...folders.map(folderCard));
+  const counts = new Map();
+  if (overview) for (const item of [...db.folders, ...db.files]) counts.set(item.parentId, (counts.get(item.parentId) || 0) + 1);
+  el('folders').replaceChildren(...shownFolders.map(folder => {
+    const card = folderCard(folder);
+    if (overview) {
+      const label = card.querySelector('.item-name');
+      const stack = node('span', '', 'folder-caption');
+      stack.append(node('strong', folder.name), node('small', (counts.get(folder.id) || 0) + ' mục'));
+      label.replaceChildren(stack);
+    }
+    return card;
+  }));
   const noFolders = ready && !missing && !trash && type === 'folder' && !folders.length;
-  el('folderSection').hidden = !folders.length && !noFolders;
+  el('folderSection').hidden = !folders.length && !noFolders && !(overview && ready);
+  if (overview && ready && !folders.length) {
+    const create = button('Tạo thư mục', 'empty-folder', () => el('newFolder').click());
+    create.disabled = uploading;
+    el('folders').append(create);
+  }
   if (noFolders) {
     const message = shared ? 'Chỉ tệp có thể chia sẻ. Hãy chọn loại mục khác.' :
       term ? 'Không tìm thấy thư mục. Hãy thử tên khác.' :
-      'Kho chưa có thư mục. Chọn Tất cả rồi mở Mới để tạo thư mục.';
+      personalView ? 'Chưa có thư mục phù hợp trong mục này.' : 'Chọn Tất cả rồi mở Tạo mới để thêm thư mục.';
     el('folders').append(node('p', message, 'empty'));
   }
   el('fileSection').classList.toggle('grid-view', grid);
   el('listView').setAttribute('aria-pressed', String(!grid));
   el('gridView').setAttribute('aria-pressed', String(grid));
-  const rows = trash ? [] : files.map(fileRow);
-  if (!rows.length && ready) rows.push(node('p', searching ? 'Không tìm thấy tệp. Hãy đổi tên tìm kiếm hoặc loại mục.' : shared ? 'Chưa có liên kết. Mở menu của tệp trong kho rồi chọn Chia sẻ.' : 'Thư mục chưa có tệp. Chọn Mới → Tải tệp lên để thêm tệp.', 'empty'));
+  const locations = new Map(db.folders.map(f => [f.id, f.name]));
+  const rows = trash ? [] : shownFiles.map(f => fileRow(f, locations));
+  if (!rows.length && ready) rows.push(node('p', collection === 'stars' && !searching ? 'Mở menu của tệp rồi chọn Gắn sao để tìm lại tại đây.' : collection === 'recent' && !searching ? 'Tệp bạn mở bằng trình duyệt này sẽ xuất hiện ở đây.' : searching ? 'Không tìm thấy tệp. Hãy đổi tên tìm kiếm hoặc loại mục.' : shared ? 'Chưa có liên kết. Mở menu của tệp trong kho rồi chọn Chia sẻ.' : 'Chưa có tệp. Kéo tệp vào đây hoặc chọn Tải tệp lên.', 'empty'));
   el('files').replaceChildren(...rows);
   showSelection();
   if (searchingDrive) {
@@ -575,9 +769,195 @@ function render() {
     }
   }
 }
+document.addEventListener('pointerdown', event => {
+  if (!el('activity').contains(event.target)) el('activity').open = false;
+  if (!event.target.closest('#side, #navToggle')) el('navToggle').setAttribute('aria-expanded', 'false');
+});
+el('navToggle').onclick = () => {
+  const toggle = el('navToggle');
+  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+};
+for (const id of Object.keys(collectionNames)) el(id).onclick = () => navigate(id);
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,dialog,[contenteditable=true]')) {
+    event.preventDefault();
+    el('search').focus();
+  }
+  if (event.key === 'Escape') {
+    el('activity').open = false;
+    el('navToggle').setAttribute('aria-expanded', 'false');
+  }
+});
 el('home').onclick = () => navigate(null);
 el('shared').onclick = () => navigate('shared');
 el('trash').onclick = () => navigate('trash');
+const driveKey = 'cloudnest.drives.v1';
+function savedDrives() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(driveKey));
+    return Array.isArray(entries) ? entries.filter(item => item && typeof item.repo === 'string' && typeof item.branch === 'string') : [];
+  } catch { return []; }
+}
+function rememberDrive(repo, branch) {
+  const entries = savedDrives();
+  if (entries.some(item => sameMount(item, repo, branch))) return;
+  try { localStorage.setItem(driveKey, JSON.stringify([...entries, {repo, branch}])); } catch {}
+}
+function sameMount(item, repo, branch) {
+  return item.repo.toLowerCase() === (repo || '').toLowerCase() && item.branch === (branch || null);
+}
+function canChangeDrive() {
+  if (!uploading && !restoring.size) return true;
+  el('notice').textContent = 'Chờ thao tác hiện tại hoàn tất rồi chuyển ổ.';
+  return false;
+}
+function enterDrive(repo, branch) {
+  if (!canChangeDrive()) return;
+  if (ready && sameMount({repo, branch}, currentRepo, currentBranch)) {
+    if (el('driveDialog').open) el('driveDialog').close();
+    navigate(null);
+    return;
+  }
+  location.assign(onBranch('/', branch, repo) + '#');
+}
+function repoInput(value) {
+  const match = /^(?:https:\/\/github\.com\/)?([a-z0-9][a-z0-9-]*\/[\w.-]+?)\/?$/i.exec(value.trim());
+  return match ? match[1].replace(/\.git$/i, '') : '';
+}
+let scanRepo = '';
+function clearDriveScan() {
+  scanRepo = '';
+  el('driveBranch').replaceChildren();
+  el('driveBranch').hidden = el('driveBranch').labels[0].hidden = true;
+  el('driveSubmit').textContent = 'Tìm nhánh';
+}
+let driveDirectory;
+function mountedEntries() {
+  const allowed = new Set(driveDirectory.repositories.map(repo => repo.toLowerCase()));
+  const entries = savedDrives().filter(item => allowed.has(item.repo.toLowerCase()));
+  if (driveDirectory.defaultRepo && !entries.some(item => item.repo.toLowerCase() === driveDirectory.defaultRepo.toLowerCase())) {
+    entries.unshift({repo:driveDirectory.defaultRepo, branch:null});
+  }
+  if (driveDirectory.local) entries.unshift({repo:'', branch:null});
+  return entries;
+}
+function mountChoice({repo, branch}) {
+  const label = repo || 'Kho trên máy';
+  const item = button('', 'drive-choice', () => enterDrive(repo, branch));
+  const name = node('span', label);
+  item.append(name);
+  if (branch || repo) item.append(node('small', branch || 'Kho mặc định'));
+  item.title = [label, branch].filter(Boolean).join(' · ');
+  if (sameMount({repo, branch}, currentRepo, currentBranch) ||
+      (!branch && repo && repo.toLowerCase() === currentRepo?.toLowerCase() && !entryParams.has('branch'))) {
+    item.setAttribute('aria-current', 'true');
+    item.onclick = () => {
+      if (el('driveDialog').open) el('driveDialog').close();
+      navigate(null);
+    };
+  }
+  return item;
+}
+function renderMountedDrives() {
+  if (!driveDirectory) return;
+  const entries = mountedEntries();
+  for (const id of ['mountedList', 'driveChoices']) {
+    const list = el(id);
+    list.replaceChildren(...entries.map(entry => {
+      const open = mountChoice(entry);
+      if (!entry.branch) return open;
+      const row = node('div', '', 'mount-row');
+      const remove = button('Gỡ ổ', 'secondary', () => confirmRemoveMount(entry));
+      remove.setAttribute('aria-label', 'Gỡ ổ ' + entry.repo + ' · ' + entry.branch);
+      row.append(open, remove);
+      return row;
+    }));
+    if (!entries.length) list.append(node('small', 'Chưa có ổ nào được gắn.'));
+  }
+}
+function confirmRemoveMount(entry) {
+  if (!canChangeDrive() || el('driveDialog').hasAttribute('aria-busy')) return;
+  const dialog = el('removeMountDialog');
+  el('removeMountHelp').textContent = 'Gỡ ' + entry.repo + ' · ' + entry.branch + ' khỏi danh sách ổ của trình duyệt này? Bạn có thể gắn lại để mở các tệp trên GitHub.';
+  el('removeMountError').textContent = '';
+  el('confirmRemoveMount').onclick = () => {
+    try {
+      const remaining = savedDrives().filter(item => !sameMount(item, entry.repo, entry.branch));
+      localStorage.setItem(driveKey, JSON.stringify(remaining));
+    } catch {
+      el('removeMountError').textContent = 'Trình duyệt chưa lưu được thay đổi. Hãy kiểm tra quyền lưu trữ rồi thử lại.';
+      return;
+    }
+    dialog.close();
+    if (sameMount(entry, currentRepo, currentBranch)) {
+      const next = mountedEntries()[0];
+      location.replace(onBranch('/', next?.branch, next?.repo || '') + '#overview');
+      return;
+    }
+    renderMountedDrives();
+    const inDialog = el('driveDialog').open;
+    el(inDialog ? 'driveStatus' : 'notice').textContent = 'Đã gỡ ổ ' + entry.repo + ' · ' + entry.branch + '.';
+    (inDialog ? el('driveClose') : el('addMount')).focus();
+  };
+  dialog.showModal();
+}
+el('keepMount').onclick = () => el('removeMountDialog').close();
+async function loadDriveDirectory() {
+  driveDirectory = await api('/api/drives', undefined, null, null);
+  el('driveSuggestions').replaceChildren(...driveDirectory.repositories.map(repo => new Option(repo, repo)));
+  renderMountedDrives();
+}
+window.addEventListener('storage', event => {
+  if (event.key === driveKey || event.key === null) loadDriveDirectory().catch(() => {});
+});
+async function openDriveDialog(add) {
+  if (!canChangeDrive()) return;
+  clearDriveScan();
+  el('driveAdd').open = add;
+  el('driveRepo').value = '';
+  el('driveStatus').textContent = 'Đang đọc danh sách ổ…';
+  el('driveDialog').showModal();
+  if (add) el('driveRepo').focus();
+  try {
+    await loadDriveDirectory();
+    if (!el('driveDialog').hasAttribute('aria-busy')) el('driveStatus').textContent = '';
+  } catch (error) { el('driveStatus').textContent = error.message; }
+}
+el('driveSwitch').onclick = () => openDriveDialog(false);
+el('addMount').onclick = () => openDriveDialog(true);
+el('driveClose').onclick = () => el('driveDialog').close();
+el('driveRepo').oninput = () => { clearDriveScan(); el('driveStatus').textContent = ''; };
+el('driveConnect').onsubmit = async event => {
+  event.preventDefault();
+  const repo = repoInput(el('driveRepo').value);
+  const chosen = el('driveBranch').value;
+  if (!repo) { el('driveStatus').textContent = 'Nhập liên kết GitHub hoặc tên kho theo dạng chủ sở hữu/tên kho.'; return; }
+  const dialog = el('driveDialog');
+  const done = busy(dialog, el('driveSubmit'), scanRepo ? 'Đang mở…' : 'Đang tìm…');
+  try {
+    if (scanRepo && chosen) {
+      await api('/api/branch', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({branch:chosen})}, null, scanRepo);
+      rememberDrive(scanRepo, chosen);
+      renderMountedDrives();
+      enterDrive(scanRepo, chosen);
+      return;
+    }
+    const info = await api('/api/connect', {method:'POST'}, null, repo);
+    if (!info.branches.length) throw new Error('Kho chưa có nhánh. Hãy tạo nhánh trên GitHub rồi thử lại.');
+    scanRepo = info.repo;
+    el('driveBranch').replaceChildren(...info.branches.map(branch => new Option(branch, branch)));
+    el('driveBranch').value = info.selectedBranch;
+    el('driveBranch').hidden = el('driveBranch').labels[0].hidden = false;
+    el('driveStatus').textContent = '';
+  } catch (error) { el('driveStatus').textContent = error.message; }
+  finally {
+    done();
+    if (scanRepo) { el('driveSubmit').textContent = 'Gắn ổ'; el('driveBranch').focus(); }
+  }
+};
+el('driveDialog').oncancel = event => {
+  if (el('driveDialog').hasAttribute('aria-busy')) event.preventDefault();
+};
 el('branchSettings').onclick = async () => {
   if (uploading || restoring.size) {
     el('notice').textContent = 'Chờ thao tác hiện tại hoàn tất rồi chọn nhánh.';
@@ -593,13 +973,13 @@ el('branchDialog').oncancel = event => {
 };
 el('branchSearch').oninput = filterBranches;
 el('branchSelect').onchange = previewBranch;
-async function applyBranch(withWindows) {
+async function applyBranch(copyBranchLink) {
   const branch = el('branchSelect').value;
   if (!branch || !branchInfo) return;
   const dialog = el('branchDialog');
   const input = el('connectionLink');
   let selectLink = false;
-  const done = busy(dialog, el(withWindows ? 'copyConnection' : 'saveBranch'), 'Đang kết nối…');
+  const done = busy(dialog, el(copyBranchLink ? 'copyConnection' : 'saveBranch'), 'Đang kết nối…');
   ++previewVersion;
   el('branchError').textContent = '';
   try {
@@ -607,24 +987,26 @@ async function applyBranch(withWindows) {
     branchInfo.selectedBranch = result.branch;
     el('branchKind').textContent = branchKindLabel(result.kind);
     currentBranch = result.branch;
+    if (currentRepo) rememberDrive(currentRepo, currentBranch);
+    history.replaceState(null, '', onBranch('/', currentBranch) + location.hash);
     ready = false;
     clearSelection();
     location.hash = '';
     await refresh();
     if (currentBranch !== result.branch) throw new Error('Nhánh đang dùng đã thay đổi. Hãy quét lại.');
     el('notice').textContent = 'Đang dùng nhánh “' + currentBranch + '”.';
-    if (!withWindows) {
+    if (!copyBranchLink) {
       dialog.close();
       return;
     }
     input.value = 'https://github.com/' + branchInfo.repo + '/tree/' + currentBranch.split('/').map(encodeURIComponent).join('/');
     try {
       await navigator.clipboard.writeText(input.value);
-      el('connectionStatus').textContent = 'Đã sao chép liên kết nhánh “' + currentBranch + '”. Dán vào ô repo trên app Windows.';
+      el('connectionStatus').textContent = 'Đã sao chép liên kết nhánh “' + currentBranch + '”.';
     } catch {
       input.hidden = false;
       selectLink = true;
-      el('connectionStatus').textContent = 'Sao chép liên kết bên dưới rồi dán vào ô repo trên app Windows.';
+      el('connectionStatus').textContent = 'Hãy sao chép liên kết nhánh bên dưới.';
     }
   } catch (error) { el('branchError').textContent = error.message; }
   finally {
@@ -862,23 +1244,63 @@ el('folderForm').onsubmit = async event => {
   finally { done(); }
 };
 el('upload').onclick = () => { el('createMenu').open = false; el('picker').click(); };
-async function uploadFile(file, params, branch) {
+el('toolbarUpload').onclick = () => el('picker').click();
+function activityRow(file, destination) {
+  const entry = node('li', '', 'transfer');
+  const status = node('span', 'Đang chờ', 'transfer-status');
+  entry.append(node('strong', file.name), node('small', destination + ' · ' + formatBytes(file.size)), status);
+  el('activityList').append(entry);
+  return status;
+}
+async function uploadFile(file, params, branch, status) {
   if (file.size > maxFileSize) throw new Error('Hãy chọn tệp có dung lượng tối đa ' + (maxFileSize / 1_000_000) + ' MB.');
   if (!uploadPartSize || file.size <= uploadPartSize) return api('/api/files?' + params, { method: 'POST', body: file }, branch);
   const parts = [];
   for (let offset = 0; offset < file.size; offset += uploadPartSize) {
     parts.push(await api('/api/upload-parts', { method: 'POST', body: file.slice(offset, offset + uploadPartSize) }, branch));
+    const sent = Math.min(offset + uploadPartSize, file.size);
+    status.textContent = sent === file.size ? 'Đang lưu vào kho…' : 'Đã gửi ' + formatBytes(sent) + ' / ' + formatBytes(file.size);
   }
   return api('/api/files/complete?' + params, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ size: file.size, parts })
   }, branch);
 }
-el('picker').onchange = async () => {
-  const selected = Array.from(el('picker').files);
-  if (!selected.length || view().missing) return;
+el('picker').onchange = () => submitFiles(Array.from(el('picker').files));
+function acceptsFiles() {
+  return ready && !uploading && !el('toolbarUpload').hidden;
+}
+const panel = el('mainContent');
+document.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  const accepts = panel.contains(event.target) && acceptsFiles();
+  event.dataTransfer.dropEffect = accepts ? 'copy' : 'none';
+  panel.classList.toggle('drop-target', accepts);
+});
+document.addEventListener('dragleave', event => {
+  if (!panel.contains(event.relatedTarget)) panel.classList.remove('drop-target');
+});
+document.addEventListener('drop', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  panel.classList.remove('drop-target');
+  if (!panel.contains(event.target) || !acceptsFiles()) return;
+  if (Array.from(event.dataTransfer.items).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
+    el('notice').textContent = 'Hãy mở thư mục trên máy rồi kéo các tệp cần tải vào đây.';
+    return;
+  }
+  submitFiles(Array.from(event.dataTransfer.files));
+});
+async function submitFiles(selected) {
+  if (!selected.length || !acceptsFiles()) return;
   const branch = currentBranch;
   const parentId = view().parent?.id;
+  const destination = [currentRepo, branch, view().parent?.name || 'Kho của tôi'].filter(Boolean).join(' / ');
   el('picker').value = '';
+  el('activityList').replaceChildren();
+  const statuses = selected.map(file => activityRow(file, destination));
+  el('activityCount').textContent = selected.length;
+  el('activity').open = true;
   uploading = true;
   render();
   let saved = 0;
@@ -889,26 +1311,31 @@ el('picker').onchange = async () => {
       try {
         const params = new URLSearchParams({ name: file.name });
         if (parentId) params.set('parentId', parentId);
-        const item = await uploadFile(file, params, branch);
+        statuses[index].textContent = 'Đang tải lên…';
+        const item = await uploadFile(file, params, branch, statuses[index]);
+        statuses[index].textContent = branch ? 'Đã lưu trên GitHub' : 'Đã lưu trên máy';
         db.files.push(item);
         saved++;
         render();
-      } catch (error) { errors.push(file.name + ' — ' + error.message); }
+      } catch (error) {
+        statuses[index].textContent = 'Chưa lưu được. ' + error.message;
+        errors.push(file.name + ' — ' + error.message);
+      }
     }
   } finally {
     uploading = false;
     el('notice').textContent = ['Đã lưu ' + saved + '/' + selected.length + ' tệp.', ...errors].join(' ');
     render();
   }
-};
+}
 function renderShare() {
   const active = Boolean(fileToShare.share);
   el('shareName').textContent = fileToShare.name;
   const local = ['127.0.0.1', 'localhost'].includes(location.hostname);
   el('shareHelp').textContent = local ? 'Liên kết bản cục bộ chỉ mở được trên máy này.' : 'Bất kỳ ai có liên kết đều có thể mở tệp đến khi bạn thu hồi liên kết.';
   el('urlLabel').hidden = el('shareUrl').hidden = el('revoke').hidden = !active;
-  const branchQuery = currentBranch ? '?branch=' + encodeURIComponent(currentBranch) : '';
-  el('shareUrl').value = active ? location.origin + '/s/' + fileToShare.share + branchQuery : '';
+
+  el('shareUrl').value = active ? location.origin + onBranch('/s/' + fileToShare.share, currentBranch) : '';
   el('shareAction').textContent = active ? 'Sao chép liên kết' : 'Tạo liên kết';
 }
 function openShare(file) {
@@ -973,7 +1400,11 @@ async function loadDrive() {
     el('retryLoad').hidden = false;
   }
 }
-el('retryLoad').onclick = loadDrive;
+loadDriveDirectory().catch(error => { el('mountedList').textContent = error.message; });
+el('retryLoad').onclick = () => {
+  loadDriveDirectory().catch(error => { el('mountedList').textContent = error.message; });
+  loadDrive();
+};
 loadDrive();
 let checking = false;
 function idleView() {
@@ -990,8 +1421,7 @@ async function checkRemote() {
       const focusedItem = active.closest('[data-item-id]')?.dataset.itemId;
       const itemControl = active.classList.contains('folder-menu') ? '.folder-menu' : '.item-name';
       db = state;
-      currentBranch = state.branch;
-      el('branchCurrent').textContent = currentBranch ? 'Nhánh đang dùng · ' + currentBranch : '';
+      connection(state);
       render();
       if (!active.isConnected) {
         const replacement = focusedItem

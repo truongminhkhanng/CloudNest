@@ -33,6 +33,11 @@ test('nested folders, persistent file bytes, private URLs and revocation', async
     assert.equal(response.headers.get('x-robots-tag'), 'noindex');
     if (path === '/') assert.match(await response.text(), /<meta name="robots" content="noindex">/);
   }
+  const icon = await api('/favicon.svg');
+  assert.equal(icon.status, 200);
+  assert.match(icon.headers.get('content-type'), /^image\/svg\+xml/);
+  assert.equal(icon.headers.get('x-robots-tag'), 'noindex');
+  assert.match(await icon.text(), /<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   const robots = await api('/robots.txt');
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get('content-type'), /^text\/plain/);

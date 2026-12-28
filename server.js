@@ -6,7 +6,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 async function main() {
-  const { driveApi, newDrive, DriveError } = await import('./drive.mjs');
+  const { repositoryRoute, validRepo } = await import('./cloud/repositories.mjs');
+  const { newDrive, DriveError } = await import('./drive.mjs');
   const directory = process.env.CLOUDNEST_DATA_DIR || path.join(__dirname, 'data');
   const manifest = path.join(directory, 'db.json');
   const blobPath = id => {
@@ -78,8 +79,9 @@ async function main() {
       return Readable.toWeb(fs.createReadStream(path, { fd: fs.openSync(path, 'r') }));
     }
   };
-  const assets = { '/': 'index.html', '/index.html': 'index.html', '/drive.js': 'drive.js', '/drive.css': 'drive.css', '/robots.txt': 'robots.txt', '/favicon.png': 'favicon.png' };
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.png': 'image/png' };
+  const route = require('./cloud/local-repositories.cjs')({directory, localStore: store, repositoryRoute, validRepo});
+  const assets = { '/': 'index.html', '/index.html': 'index.html', '/drive.js': 'drive.js', '/drive.css': 'drive.css', '/robots.txt': 'robots.txt', '/favicon.svg': 'favicon.svg' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain', '.svg': 'image/svg+xml' };
   const server = http.createServer(async (req, res) => {
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
@@ -92,9 +94,7 @@ async function main() {
       const url = new URL('http://' + host + req.url);
       if ((req.method === 'GET' || req.method === 'HEAD') && Object.hasOwn(assets, url.pathname)) {
         const name = assets[url.pathname];
-        const mime = types[path.extname(name)];
-        const contentType = mime === 'image/png' ? mime : mime + '; charset=utf-8';
-        res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+        res.writeHead(200, { 'Content-Type': types[path.extname(name)] + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
         res.end(fs.readFileSync(path.join(__dirname, 'public', name)));
         return;
       }
@@ -103,7 +103,7 @@ async function main() {
         init.body = req;
         init.duplex = 'half';
       }
-      const result = await driveApi(new Request(url, init), store, randomUUID);
+      const result = await route(new Request(url, init));
       res.writeHead(result.status, Object.fromEntries(result.headers));
       if (result.body) await pipeline(Readable.fromWeb(result.body), res);
       else res.end();

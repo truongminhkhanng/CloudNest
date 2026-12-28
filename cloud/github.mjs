@@ -26,9 +26,10 @@ async function githubRequest(env, path, method = 'GET', body, accepted = [], raw
   return raw ? response.arrayBuffer() : response.json();
 }
 
-export async function githubBranches(env) {
+export async function githubBranches(env, requireWrite = false) {
   const info = await githubRequest(env, '');
   if (!info.private) throw new Error('Private repository required');
+  if (requireWrite && info.permissions?.push === false) throw new Error('Write access required');
   const branches = [];
   for (let page = 1; ; page++) {
     const rows = await githubRequest(env, '/branches?per_page=100&page=' + page);
@@ -225,6 +226,7 @@ export function githubStore(env) {
       .map(entry => ({ path: 'cloudnest/files/' + entry.path, type: entry.type, mode: entry.mode, sha: null }));
   }
   return {
+    repo: env.GITHUB_REPO,
     branch,
     async read() { return (await snapshot()).db; },
     bytes: fileBytes, stagePart, verifyParts, prepareUpload,
