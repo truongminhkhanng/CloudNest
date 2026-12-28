@@ -66,7 +66,7 @@ export function githubStore(env) {
     const response = await fetch(root + path, { method, redirect: 'error', headers: {
       Authorization: 'Bearer ' + token, 'User-Agent': 'CloudNest-Drive', Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
       'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28'
-    }, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    }, body: typeof body === 'string' ? body : JSON.stringify(body), cache: 'no-store' });
     if (accepted.includes(response.status)) return null;
     if (!response.ok) throw new Error('GitHub request failed: ' + response.status);
     return raw ? response.arrayBuffer() : response.json();
@@ -114,7 +114,10 @@ export function githubStore(env) {
     for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
     return bytes;
   }
-  const putBlob = async bytes => (await api('/git/blobs', 'POST', { content: base64(bytes), encoding: 'base64' })).sha;
+  const putBlob = async bytes => {
+    const body = '{"content":"' + base64(bytes) + '","encoding":"base64"}';
+    return (await api('/git/blobs', 'POST', body)).sha;
+  };
   const encoder = new TextEncoder();
   let receiptKey;
   function receiptData({ sha, size, expires }) {
@@ -133,7 +136,7 @@ export function githubStore(env) {
   async function verifyParts({ parts, size }) {
     if (size > MAX_FILE) throw new DriveError(413, FILE_TOO_LARGE);
     const invalid = () => new DriveError(400, 'Các phần tệp chưa đầy đủ hoặc đã hết hạn. Hãy tải lại tệp.');
-    if (!Number.isSafeInteger(size) || size <= PART_SIZE || !Array.isArray(parts) || parts.length !== Math.ceil(size / PART_SIZE)) throw invalid();
+    if (!Number.isSafeInteger(size) || size < 1 || !Array.isArray(parts) || parts.length !== Math.ceil(size / PART_SIZE)) throw invalid();
     for (const [index, part] of parts.entries()) {
       const expected = Math.min(PART_SIZE, size - index * PART_SIZE);
       if (!part || !/^[a-f0-9]{40,64}$/.test(part.sha) || part.size !== expected ||
@@ -141,6 +144,7 @@ export function githubStore(env) {
       const signature = Uint8Array.from(atob(part.receipt), c => c.charCodeAt(0));
       if (!await crypto.subtle.verify('HMAC', await key(), signature, receiptData(part))) throw invalid();
     }
+    if (parts.length === 1) return { size, stagedBlob: parts[0].sha };
     return { size, parts: parts.map(p => p.sha) };
   }
   // Also support clients which send one raw POST. Keep at most one part in the upload buffer.
@@ -239,7 +243,7 @@ export function githubStore(env) {
         const entries = legacy ? [] : await deletedFileEntries(tree, removedBlobs);
         if (blob) {
           if (legacy) {
-            const parts = blob.parts || (blob.bytes.length ? [await putBlob(blob.bytes)] : []);
+            const parts = blob.parts || (blob.stagedBlob ? [blob.stagedBlob] : blob.bytes.length ? [await putBlob(blob.bytes)] : []);
             result.storage = 'legacy-parts-v1';
             result.legacyParts = parts;
             result.blobId = parts[0] || '';
@@ -248,7 +252,7 @@ export function githubStore(env) {
               const tree = blob.parts.map((sha, i) => ({ path: String(i).padStart(3, '0'), mode: '100644', type: 'blob', sha }));
               sha ||= (await api('/git/trees', 'POST', { tree })).sha;
               result.storage = 'git-tree-v1';
-            } else sha ||= await putBlob(blob.bytes);
+            } else sha ||= blob.stagedBlob || await putBlob(blob.bytes);
             result.blobId = sha;
             entries.push({ path: 'cloudnest/files/' + blob.id, mode: blob.parts ? '040000' : '100644', type: blob.parts ? 'tree' : 'blob', sha });
           }

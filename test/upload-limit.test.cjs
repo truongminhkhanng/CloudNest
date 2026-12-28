@@ -117,6 +117,17 @@ test('100 MB multipart upload, atomic publication, streamed download and boundar
   await verifyDownload('/api/files/' + file.id, maxFileSize, savedDigest);
   const { share } = await (await post('/api/files/' + file.id + '/share')).json();
   await verifyDownload('/s/' + share, maxFileSize, savedDigest);
+  const single = randomBytes(uploadPartSize);
+  const staged = await post('/api/upload-parts', single);
+  assert.equal(staged.status, 201);
+  const singlePart = await staged.json();
+  const singleSaved = await post('/api/files/complete?name=single.jpg', JSON.stringify({ size: single.length, parts: [singlePart] }));
+  assert.equal(singleSaved.status, 201);
+  const singleFile = await singleSaved.json();
+  assert.equal(singleFile.storage, undefined);
+  assert.equal(singleFile.blobId, singlePart.sha);
+  await verifyDownload('/api/files/' + singleFile.id, single.length, digest(single));
+
   const raw = randomBytes(uploadPartSize + 1);
   const rawResponse = await post('/api/files?name=raw.bin', raw);
   assert.equal(rawResponse.status, 201);

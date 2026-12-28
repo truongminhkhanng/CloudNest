@@ -106,7 +106,14 @@ async function api(path, options, branch = currentBranch, repo = currentRepo) {
   let response;
   try { response = await fetch(onBranch(path, path.startsWith('/api/branch') ? null : branch, repo), options); }
   catch { throw new Error('Mất kết nối với kho. Hãy kiểm tra kết nối rồi thử lại.'); }
-  if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) throw new Error('Phiên đăng nhập đã hết hoặc kết nối bị gián đoạn. Hãy tải lại trang.');
+  if (response.redirected || response.status === 401) throw new Error('Phiên đăng nhập đã hết. Hãy tải lại trang.');
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    const error = new Error(response.status >= 500
+      ? 'Máy chủ chưa xử lý được yêu cầu. Hãy thử lại.'
+      : 'Yêu cầu chưa hoàn tất. Hãy tải lại trang.');
+    error.status = response.status;
+    throw error;
+  }
   const value = await response.json();
   if (!response.ok) {
     const error = new Error(value.error || 'Yêu cầu chưa hoàn tất. Hãy tải lại trang.');
@@ -1254,10 +1261,15 @@ function activityRow(file, destination) {
 }
 async function uploadFile(file, params, branch, status) {
   if (file.size > maxFileSize) throw new Error('Hãy chọn tệp có dung lượng tối đa ' + (maxFileSize / 1_000_000) + ' MB.');
-  if (!uploadPartSize || file.size <= uploadPartSize) return api('/api/files?' + params, { method: 'POST', body: file }, branch);
+  if (!uploadPartSize || !file.size) return api('/api/files?' + params, { method: 'POST', body: file }, branch);
   const parts = [];
   for (let offset = 0; offset < file.size; offset += uploadPartSize) {
-    parts.push(await api('/api/upload-parts', { method: 'POST', body: file.slice(offset, offset + uploadPartSize) }, branch));
+    const options = { method: 'POST', body: file.slice(offset, offset + uploadPartSize) };
+    const part = await api('/api/upload-parts', options, branch).catch(error => {
+      if (!(error.status >= 500)) throw error;
+      return api('/api/upload-parts', options, branch);
+    });
+    parts.push(part);
     const sent = Math.min(offset + uploadPartSize, file.size);
     status.textContent = sent === file.size ? 'Đang lưu vào kho…' : 'Đã gửi ' + formatBytes(sent) + ' / ' + formatBytes(file.size);
   }
